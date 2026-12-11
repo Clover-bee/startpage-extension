@@ -1,0 +1,137 @@
+/* Dock 底栏（毛玻璃 + 拖拽排序 + 放大镜效果）
+   —— 由源 start.html 第 422~548 行切出
+      （逐字节保留，仅两处改动：过渡时长 → tokens.css 的 var(--t-*)；删掉零引用的 @keyframes） */
+/* ============================================================
+   Dock 底栏（毛玻璃 + 拖拽排序 + 放大镜效果）
+   ============================================================ */
+.dock{
+  position:fixed; left:50%; bottom:18px; z-index:5;
+  transform:translateX(-50%);
+  display:flex; align-items:flex-end; gap:10px;
+  padding:12px 16px;
+  background: var(--glass);
+  border:1px solid var(--glass-border);
+  border-radius:var(--r-md);
+  /* width 参与过渡：增删图标时的伸缩由这一条统一驱动（JS 只写起始/目标两笔，不再逐帧写） */
+  /* ★width 不在过渡列表里（用户要求去掉）：页面加载时图标渲染后宽度从 0 撑开，
+     会触发一次 220ms 的"横向展开"——就是每次刷新都看到的那个。图标增删时宽度瞬变，可接受。 */
+  transition: background-color var(--t-slow) var(--ease), border-color var(--t-slow) var(--ease), transform var(--t-slow) var(--ease);
+}
+/* 空壳不画视觉：`#dock` 在 HTML 里是紧贴的空标签，图标要等模块执行（renderDock）——
+   在那之前它按上面那条规则渲染：padding 12px 16px + 毛玻璃背景 = 底部一个"小圆毛玻璃"，
+   刷新时同样割裂。这里把背景 / 描边 / 投影 / 毛玻璃全部去掉，空壳就彻底没有痕迹。
+   ★**不要用 opacity:0 来藏** —— `body.booting #dock` 的 bootDockRise 关键帧本身就在动 opacity，
+     而关键帧优先级高于普通声明，空 Dock 会被动画重新显出来（变成半透明空壳，更怪）。
+     "去掉视觉"则无论动画怎么播都没有东西可显；图标渲染出来后视觉随入场动画一起出现，观感自然。
+   ★:empty 要求标签内**一个字符都没有**（空白、换行都算内容）：start.html 里是
+     `<nav class="dock" id="dock" aria-label="快捷方式"></nav>` 紧贴写法，成立；
+     若将来把 HTML 格式化出换行/缩进，这条会**静默失效**（元素不再是 :empty）。
+   ★pointer-events 一并关掉：空 Dock 不该能点到。 */
+.dock:empty{
+  background:none;
+  border-color:transparent;
+  pointer-events:none;
+}
+/* 搜索联想弹出时的让位：向下滑出屏幕，位移 = 自身高度 + 底部留白。
+   ★位移刻意不用 100vh —— 那会变成一次"长途飞行"，看起来像被甩出去；
+     走自身高度只需 100px 上下，是"利落地缩回去"的手感。
+   ★不退场图标、不缩宽度、不做淡出：只留这一条驱动（原来是三套动画叠着跑，
+     时长还互不相同：130ms 收缩 / 220ms 逐项退场 / 550ms 滑出）。 */
+.dock.away{
+  transform: translate(-50%, calc(100% + 26px));
+  pointer-events:none;
+}
+.dock.locked{ pointer-events:none; }   /* 让位期间禁止 hover/点击 */
+.dock-item{
+  flex-shrink:0;   /* 宽度动画锁定期间不被压缩，避免结束切 auto 时间距跳变 */
+  position:relative; width:54px; height:58px;
+  display:flex; align-items:flex-end; justify-content:center;
+  cursor:pointer;
+  transform-origin: bottom center;
+  z-index:1;
+  /* ★常驻 transform 过渡（2026-09-17 恢复，源版原值）：放大镜每帧写 transform **目标值**，
+     由这条过渡负责插值 —— 两者配合是"平滑追踪"（macOS Dock 手感），不是打架。
+     上一版误判"每帧写 transform 会反复重起过渡、黏手"而删掉，结果放大镜退化成
+     每帧瞬跳：指针扫过时图标只被放大一两帧就弹回，观感即"跳帧"。
+     z-index 0ms：放大时层级立即抬升（不参与插值、不闪）。
+     按需覆盖仍然有效：拖拽跟随由内联 transition:none 接管、FLIP 用 .flip、退场用 .removing。 */
+  transition: transform var(--t-base) cubic-bezier(.22,1,.36,1), z-index 0ms;
+  will-change: transform;
+  touch-action:none; user-select:none; -webkit-user-select:none;
+}
+/* FLIP 让位（增删/排序后图标滑向新位置）：与常驻过渡同值，显式保留是为了让
+   render.mjs 的"锁起始位移 → 交回样式表 → 清 transform"三笔式不依赖常驻声明也能工作。 */
+.dock-item.flip{ transition: transform var(--t-base) var(--ease); }
+.dock-item.removing{
+  opacity:0; transform: scale(.78) translateY(10px);
+  transition: opacity var(--t-base) var(--ease), transform var(--t-base) var(--ease);
+  pointer-events:none;
+}
+.dock-icon-wrap{
+  width:52px; height:52px;
+  display:grid; place-items:center;
+  background: var(--glass);
+  border:1px solid var(--glass-border);
+  border-radius:var(--r-sm);
+  color: var(--text);
+  overflow:hidden;
+  transform-origin: center bottom;
+  /* 声明真正会变的属性：拖动时改的是 opacity（原来声明了从不改的 transform、
+     却没声明 opacity，于是那一下是一帧跳变） */
+  transition: opacity var(--t-fast) var(--ease), background var(--t-base) var(--ease), color var(--t-slow) var(--ease), border-color var(--t-slow) var(--ease);
+}
+.dock-item:hover .dock-icon-wrap{ background: var(--glass-strong); }
+.dock-icon-wrap svg{ width:var(--ic-xl); height:var(--ic-xl); }
+.dock-icon-wrap img{ width:100%; height:100%; object-fit:cover; }
+.dock-item.dragging{ cursor:grabbing; }
+.dock-item.dragging .dock-icon-wrap{ opacity:.78; }
+.dock-item.placeholder{ visibility:hidden; pointer-events:none; }
+
+.dock-label{
+  position:absolute; bottom:calc(100% + 10px); left:50%;
+  transform: translateX(-50%) translateY(3px);
+  padding:4px 11px; white-space:nowrap;
+  font-size:12px; color:var(--text);
+  background: var(--glass-strong);
+  border:1px solid var(--glass-border);
+  border-radius:999px;
+  opacity:0; pointer-events:none;
+  transition: opacity var(--t-base), transform var(--t-base) var(--ease), background-color var(--t-slow) var(--ease), border-color var(--t-slow) var(--ease);
+}
+.dock-item:hover .dock-label{ opacity:1; transform: translateX(-50%) translateY(0); }
+
+.dock-del{
+  position:absolute; top:-5px; right:-5px;
+  width:21px; height:21px;
+  display:grid; place-items:center;
+  border:none; border-radius:50%;
+  background: var(--danger); color:#fff;
+  cursor:pointer;
+  opacity:0; transform:scale(.4);
+  transition: opacity var(--t-fast), transform var(--t-fast) var(--ease);
+}
+.dock-del svg{ width:10px; height:10px; }
+.dock-item:hover .dock-del{ opacity:1; transform:scale(1); }
+
+/* Dock 右键菜单 */
+.ctx-menu{
+  position:fixed; z-index:30; min-width:158px; padding:6px;
+  background: var(--glass-strong);
+  border:1px solid var(--glass-border);
+  border-radius:var(--r-md);
+  transform-origin: top left;
+  animation: ctxIn var(--t-base) var(--ease);
+}
+.ctx-menu.closing{ animation: ctxOut var(--t-fast) var(--ease) forwards; pointer-events:none; }
+.ctx-item{
+  display:block; width:100%; padding:9px 12px;
+  border:none; border-radius:var(--r-sm);
+  background:transparent; color:var(--text);
+  font-size:13px; text-align:left; cursor:pointer;
+  /* ★只有 transition：菜单出现时已经有 ctxIn（缩放 + 淡入）这一层入场，
+     再给每条菜单项加一层错开淡入就是两层叠加 —— 菜单越小越显得拖。 */
+  transition: background var(--t-fast) var(--ease), color var(--t-base) var(--ease);
+}
+.ctx-item:hover{ background: var(--glass); }
+.ctx-item.danger{ color:#ff8fa3; }
+.ctx-item.danger:hover{ background: rgba(255,120,145,.14); }

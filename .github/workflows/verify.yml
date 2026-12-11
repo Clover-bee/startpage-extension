@@ -1,0 +1,22 @@
+name: verify
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Rebuild app.css
+        run: node scripts/build-appcss.mjs
+      - name: Check app.css is committed
+        run: git diff --exit-code -- app.css
+      - name: Validate manifest
+        run: |
+          node -e "const fs=require('fs');const m=JSON.parse(fs.readFileSync('manifest.json','utf8'));if(m.manifest_version!==3)process.exit(1);console.log('manifest:',m.name,m.version)"

@@ -1,0 +1,44 @@
+/* 背景层：壁纸（默认是纯纸/墨色底）
+   —— 由源 start.html 第 152~208 行切出
+      （逐字节保留，仅两处改动：过渡时长 → tokens.css 的 var(--t-*)；删掉零引用的 @keyframes） */
+/* ============================================================
+   背景层：壁纸
+   ============================================================ */
+#wallpaper{
+  position: fixed; inset:0; z-index:0;
+  overflow:hidden;                   /* 裁剪缩放/移动后超出屏幕的壁纸 */
+  opacity:1;
+  /* ★只有 filter 与 transform 参与过渡：
+     .blurred 会同时改 filter 与 transform（放大 1.1 抵消模糊溢出），这两个必须过渡；
+     opacity 曾经也在这里过渡（.7s），与 #wallStage 自己的淡入叠成"两层一起淡"，
+     观感又慢又浊 —— 换壁纸的淡入统一交给下面 #wallStage 一层负责。 */
+  transition: filter var(--t-slow) var(--ease), transform var(--t-slow) var(--ease);
+  /* 纯纸/墨底：不再叠渐变与光斑 */
+  background-color: var(--surface);
+}
+#wallpaper.active{ opacity:1; }
+/* 背景模糊：filter:blur 的采样会溢出元素边界，而边界外是"透明" —— 于是四周会露出
+   后面那层（暗色主题下 = 一圈黑边，浅色主题下是发白的一圈）。修法：模糊的同时把这一层
+   整体放大一点点，让透明的采样区落到屏幕外（放大与模糊共用 --t-slow 过渡，看不出跳变）。
+   模糊状态下壁纸本来就是虚化背景，这点缩放肉眼无感；关掉模糊时缩放为 1，取景完全不变。 */
+#wallpaper.blurred{ filter: blur(var(--wall-blur)) saturate(1.15); transform: scale(1.1); }
+/* 壁纸变换层：图片/视频统一承载缩放与位移（scale 围绕屏幕中心，位移为屏幕像素） */
+#wallStage{
+  position:absolute; inset:0;
+  transform-origin:center center;
+  will-change: transform;
+  transition: opacity var(--t-base) var(--ease);   /* 壁纸切换/换图时淡入淡出（全站唯一一层） */
+}
+/* 图片完整显示（100% = 整张图可见，不裁切）；视频保持铺满语义 */
+#wallStage > img, #wallStage > video{
+  position:absolute; inset:0; width:100%; height:100%;
+  -webkit-user-drag:none; user-select:none; -webkit-user-select:none;
+}
+#wallStage > img{ object-fit:contain; object-position:center; }
+#wallStage > video{ object-fit:cover; object-position:center; }
+#wallpaperImg{ display:block; }
+#wallpaperVideo{ display:none; background: var(--surface); }   /* 加载中的兜底底色 */
+#wallpaperVideo.show{ display:block; }
+/* A/B 循环的备用路：样式与主路一致，显隐由 video-loop.mjs 内联控制 */
+#wallpaperVideoB{ display:none; background: var(--surface); }
+#wallpaperVideoB.show{ display:block; }

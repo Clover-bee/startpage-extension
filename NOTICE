@@ -1,0 +1,23 @@
+# Third-party notices
+
+## Feather Icons
+
+内置线条图标集（`web/js/assets/icons.mjs`）基于 Feather Icons 的风格与路径。
+
+- 项目：https://feathericons.com/
+- 源码：https://github.com/feathericons/feather
+- 许可：MIT
+- 版权：Copyright (c) 2013-2023 Cole Bemis
+
+## get-icon
+
+图标候选的解析与评分思路（页面 link / manifest / 常见路径 / 真实尺寸 / 来源权重）参考：
+
+- 项目：https://github.com/Newterry/get-icon
+- 许可：MIT
+
+本项目未包含 get-icon 的代码，也没有运行它的 Docker 服务；只是按相同思路在浏览器里实现。
+
+## 一言（Hitokoto）
+
+语录数据来自 https://v1.hitokoto.cn/ ，按其公开接口使用；本项目只做客户端请求与本地缓存。

@@ -1,0 +1,25 @@
+/* 顶部工具栏（主题切换 + 设置入口）
+   —— 由源 start.html 第 209~234 行切出
+      （逐字节保留，仅两处改动：过渡时长 → tokens.css 的 var(--t-*)；删掉零引用的 @keyframes） */
+/* ============================================================
+   顶部工具栏（主题切换 + 设置入口）
+   ============================================================ */
+.topbar{
+  position: fixed; top:18px; right:20px; z-index:4;
+  display:flex; align-items:center; gap:4px;
+  padding:6px;
+  background: var(--glass);
+  border:1px solid var(--glass-border);
+  border-radius:999px;
+}
+.icon-btn{
+  width:36px; height:36px; border:none; border-radius:50%;
+  display:grid; place-items:center;
+  background:transparent; color:var(--text); cursor:pointer;
+  transition: background var(--t-base), transform var(--t-base), color var(--t-slow) var(--ease);
+}
+.icon-btn svg{ width:var(--ic-sm); height:var(--ic-sm); }
+.icon-btn:hover{ background: var(--glass-strong); }
+#settingsBtn:hover svg{ transform: rotate(38deg); }
+#settingsBtn svg{ transition: transform var(--t-slow) var(--ease); }
+.topbar .divider{ width:1px; height:20px; background:var(--stroke); margin:0 4px; }

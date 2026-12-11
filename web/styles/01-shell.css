@@ -1,0 +1,123 @@
+/* 清新起始页 · 单文件版
+   —— 由源 start.html 第 8~151 行切出
+      （逐字节保留，仅两处改动：过渡时长 → tokens.css 的 var(--t-*)；删掉零引用的 @keyframes） */
+/* ============================================================
+   清新起始页 · 单文件版
+   设计语言：二次元清新动漫风 / 多层次毛玻璃 / 柔和光斑
+   技术约束：无后端、无外部资源、图片进 IndexedDB、localStorage 仅存文本配置
+   ============================================================ */
+
+:root{
+  --font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
+          "Microsoft YaHei", "Segoe UI", sans-serif;
+  --ease: cubic-bezier(.22,.8,.3,1);
+  --spring: cubic-bezier(.34,1.56,.64,1);   /* 弹性缓动：Q弹交互 */
+  /* 图标尺寸统一体系 */
+  --ic-xs: 14px;  /* 小装饰：下拉箭头 / 选中对勾 */
+  --ic-sm: 18px;  /* 顶栏图标按钮 */
+  --ic-md: 20px;  /* 搜索按钮 / 图标库面板 */
+  --ic-lg: 22px;  /* 搜索引擎图标（引擎按钮 + 下拉菜单，全站统一） */
+  --ic-xl: 26px;  /* Dock 图标 */
+}
+
+/* ---------- 主题变量：明亮 ---------- */
+html[data-theme="light"]{
+  color-scheme: light;
+  --surface: #F7F6F3;
+  --text-dim: #79819f;
+  --text-soft: #a1a9c2;
+  /* ★原来 .9：亮色壁纸下所有容器都像被"白描边"圈了一圈（用户反馈"外框太亮了"）。
+     压到 .45 只留一层柔和高光，容器边界改由 --shadow 的投影来交代 —— 与暗色同思路。 */
+  --glass-border: rgba(255,255,255,.45);
+  --stroke: rgba(110,125,180,.16);
+  --shadow: 0 14px 38px rgba(115,128,190,.20);
+  --shadow-soft: 0 6px 18px rgba(115,128,190,.13);
+  --overlay: rgba(72,84,150,.14);
+  --text: #000;                /* 原本未定义：全站 color:var(--text) 一直回落到 canvastext（浅色=黑），现在显式化 */
+  --danger: #e0627a;          /* 危险操作（清空/移除）：原本漏定义，导致 .mini.danger:hover 白字配浅底看不见 */
+  /* ---- 统一「选中 / 激活」语言（方案 A · 全中性白）：页签滑块 / 分段 / 列表 / 开关 / 主按钮 / 聚焦环 全取这一组 ---- */
+  /* ★这几个变量同时管着：页签滑块、分段控件选中块、**搜索框右侧的按钮**（.search-btn）。
+     原来是纯白 #fff，与暗色的半透明白（.12）风格不一致（用户反馈"亮色下是纯白的"）。
+     现在改成半透明：填充比 --tabs-bg(.42) 亮一档保住层次，靠描边 + 投影定边界。 */
+  --sel-bg: rgba(255,255,255,.55);                 /* 选中态填充（半透明，不再是纯白） */
+  --sel-fg: var(--text);                           /* 选中态文字（浅底深字 / 暗底白字） */
+  --sel-bd: rgba(120,135,190,.30);                 /* 填充变透后必须有描边，否则选中块糊在背景里 */
+  --sel-sh: 0 1px 4px rgba(110,125,180,.16);       /* 投影同步收敛（原来是 .22） */
+  --focus-bd: rgba(43,51,80,.45);                  /* 输入聚焦描边（原来是蓝色） */
+  --focus-ring: rgba(43,51,80,.10);
+  --focus-bg: rgba(255,255,255,.45);              /* 与选中态同一档通透感（原来纯白） */
+  --tgl-on: rgba(43,51,80,.62);                    /* 开关打开时的轨道（原来是粉紫渐变） */
+  /* 下面这组替代了原来硬编码的 html[data-theme="dark"] 覆盖 —— 那种写法的特异性(0,2,1)会压过 .xxx.active(0,2,0)，
+     暗色下选中态就失效了。统一走变量后，.active 规则在任何主题下都赢。 */
+  --tabs-bg: rgba(255,255,255,.42);
+  --mini-bg: rgba(255,255,255,.34);
+  --mini-bg-hover: rgba(255,255,255,.62);
+  --inp-bg: rgba(255,255,255,.34);
+  --row-hover: rgba(255,255,255,.45);
+  --glass-rgb: 255,255,255;             /* 毛玻璃底色（浅色=白）*/
+  --glass-strong-rgb: 255,255,255;
+}
+
+/* ---- 界面毛玻璃的 4 个数值与派生量在 00-tokens.css（那里是"数值 token"的唯一归属地）。
+   底色 --glass-rgb 仍按主题分别给（浅色 255,255,255 / 暗色 14,19,38），
+   所以 --glass 与 --glass-strong 在两种主题下是同一色相，只差透明度。 */
+
+/* ---------- 主题变量：暗色 ---------- */
+html[data-theme="dark"]{
+  color-scheme: dark;
+  --surface: #17181A;
+  --text-dim: #a6aecd;
+  --text-soft: #6e7798;
+  --glass-rgb: 14,19,38;              /* 与暗色 --glass 同色：搜索框/Dock 那一档 */
+  --glass-strong-rgb: 17,23,45;
+  --glass-border: rgba(160,175,255,.13);
+  --stroke: rgba(150,165,255,.12);      /* 分隔线更收敛（原来 .15，暗色下偏亮像表格） */
+  --shadow: 0 16px 44px rgba(0,0,0,.46);
+  --shadow-soft: 0 6px 22px rgba(0,0,0,.32);
+  --overlay: rgba(4,7,20,.5);
+  --text: #fff;                /* 原本未定义（暗色下 canvastext=白），现在显式化 */
+  --danger: #ff9aab;          /* 危险操作（暗色下提亮，保证白字可读） */
+  /* ---- 统一「选中 / 激活」语言（方案 A 暗色版）：同样一组变量，只是换成半透明白 + 细描边 ---- */
+  --sel-bg: rgba(255,255,255,.12);      /* 原来 .18：暗色下选中那块偏亮、扎眼，压淡一档 */
+  --sel-fg: var(--text);
+  --sel-bd: rgba(255,255,255,.16);      /* 填充压淡后靠描边保证"选中"依然清楚 */
+  --sel-sh: none;
+  --focus-bd: rgba(255,255,255,.55);
+  --focus-ring: rgba(255,255,255,.14);
+  --focus-bg: rgba(255,255,255,.22);
+  --tgl-on: rgba(255,255,255,.82);
+  --tabs-bg: rgba(255,255,255,.06);
+  --mini-bg: rgba(255,255,255,.10);
+  --mini-bg-hover: rgba(255,255,255,.20);
+  --inp-bg: rgba(255,255,255,.10);
+  --row-hover: rgba(255,255,255,.12);
+}
+
+*{ margin:0; padding:0; box-sizing:border-box; }
+[hidden]{ display:none !important; }
+
+html,body{ height:100%; }
+body{
+  font-family: var(--font);
+  color: var(--text);
+  background: var(--surface);
+  overflow-x: hidden;
+  overflow-y: auto;
+  /* ★这里刻意没有入场动画：整页 0.7s 淡入会把"打开即见"推迟将近一秒，
+     而它唯一的作用是遮住"脚本跑起来之前还没填充的空壳" —— 那件事改由
+     关键模块 modulepreload + 首屏内联脚本解决（见 start.html 头部）。
+     改这个决定前请先量一次"首屏可见时间"，别凭感觉加回来。 */
+  transition: background-color var(--t-slower) var(--ease), color var(--t-slower) var(--ease);
+
+  -webkit-font-smoothing: antialiased;
+}
+
+button{ font-family: inherit; }
+::selection{ background: rgba(169,193,255,.45); }
+
+/* 细滚动条 */
+::-webkit-scrollbar{ width:8px; height:8px; }
+::-webkit-scrollbar-thumb{ background: var(--stroke); border-radius:999px; }
+::-webkit-scrollbar-track{ background: transparent; }
+
+/* ============================================================

@@ -1,0 +1,16 @@
+# 构建产物 / 临时文件
+dist/
+*.zip
+*.log
+.verify-profile/
+.*-profile/
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 依赖（本项目无依赖，防误提交）
+node_modules/

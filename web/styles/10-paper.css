@@ -1,0 +1,536 @@
+/* ============================================================
+   A 纸面编辑（2026-12-10 通宵改造）
+   规范：纸 #F7F6F3 / 墨 #17181A / 赭 #B45309；
+        圆角 6/8px、无阴影、1px 描边分层；
+        动效 100–140ms linear、位移 ≤2px、无 scale；
+        去毛玻璃、去默认光斑壁纸、去 hover 上浮、去装饰渐变。
+   ★本文件按文件名排在最后加载，专门覆盖前 10 个文件里的"毛玻璃 / 阴影 /
+     大圆角 / 弹性缓动 / 光斑"那套旧语言；业务结构与 JS 不动。
+   ============================================================ */
+
+:root{
+  --paper: #F7F6F3;
+  --ink: #17181A;
+  --ochre: #B45309;
+
+  /* 圆角两档 */
+  --r-sm: 6px;
+  --r-md: 8px;
+
+  /* 动效：100–140ms linear，无过冲 */
+  --t-fast: 100ms;
+  --t-base: 120ms;
+  --t-slow: 140ms;
+  --t-slower: 140ms;
+  --t-enter: 140ms;
+  --ease: linear;
+  --spring: linear;
+
+  /* 浮层动效：入场减速、出场加速；出场约为入场的 70% */
+  --dur-enter: 200ms;
+  --dur-exit: 140ms;
+  --ease-out: cubic-bezier(.16, 1, .3, 1);
+  --ease-in: cubic-bezier(.4, 0, 1, 1);
+
+  /* 不再有毛玻璃与投影 */
+  --glass-blur: 0px;
+  --glass-blur-menu: 0px;
+  --glass-op: 1;
+  --glass-strong-op: 1;
+  --shadow: none;
+  --shadow-soft: none;
+}
+
+/* ---------- 主题：纸 ---------- */
+html[data-theme="light"]{
+  color-scheme: light;
+  --surface: var(--paper);
+
+  --text: var(--ink);
+  --text-dim: #5F5A51;
+  --text-soft: #6E685E;
+  --stroke: rgba(23,24,26,.14);
+  --glass-border: rgba(23,24,26,.16);
+  --glass: #FFFDF8;
+  --glass-strong: #FFFFFF;
+  --glass-rgb: 255,255,255;
+  --glass-strong-rgb: 255,255,255;
+  --overlay: rgba(23,24,26,.18);
+  --danger: #A33A2A;
+
+  --sel-bg: #EDE9E1;
+  --sel-fg: var(--ink);
+  --sel-bd: rgba(23,24,26,.24);
+  --sel-sh: none;
+  --focus-bd: var(--ochre);
+  --focus-ring: rgba(180,83,9,.16);
+  --focus-bg: #FFFDF8;
+  --tgl-on: var(--ochre);
+
+  --tabs-bg: #EFEBE3;
+  --mini-bg: #F1EDE5;
+  --mini-bg-hover: #E7E2D8;
+  --inp-bg: #FFFDF8;
+  --row-hover: #F1EDE5;
+}
+
+/* ---------- 主题：墨（纸面的反色，不是"暗色玻璃"） ---------- */
+html[data-theme="dark"]{
+  color-scheme: dark;
+  --surface: var(--ink);
+
+  --text: #F7F6F3;
+  --text-dim: #B9B3A7;
+  --text-soft: #8B8579;
+  --stroke: rgba(247,246,243,.16);
+  --glass-border: rgba(247,246,243,.18);
+  --glass: #1E1F22;
+  --glass-strong: #242529;
+  --glass-rgb: 30,31,34;
+  --glass-strong-rgb: 36,37,41;
+  --overlay: rgba(0,0,0,.5);
+  --danger: #E0705F;
+
+  --sel-bg: #2A2B2E;
+  --sel-fg: #F7F6F3;
+  --sel-bd: rgba(247,246,243,.26);
+  --sel-sh: none;
+  --focus-bd: var(--ochre);
+  --focus-ring: rgba(180,83,9,.28);
+  --focus-bg: #1E1F22;
+  --tgl-on: var(--ochre);
+
+  --tabs-bg: #1E1F22;
+  --mini-bg: #242529;
+  --mini-bg-hover: #2E3034;
+  --inp-bg: #1B1C1F;
+  --row-hover: #242529;
+}
+
+/* 纸面：全站不用毛玻璃 / 阴影（旧样式里的相关声明已在 2026-12-10 清理） */
+:focus-visible{
+  outline: 2px solid var(--ochre);
+  outline-offset: 2px;
+}
+
+/* ---------- 默认壁纸：纯纸面（用户上传的图片/视频不受影响） ---------- */
+#wallpaper{
+  background-image: none;
+  background-color: var(--surface);
+}
+#wallpaperVideo,
+#wallpaperVideoB{
+  background: var(--surface);
+}
+body{
+  background: var(--surface);
+}
+
+/* ---------- 圆角：容器 8，控件 6 ---------- */
+.topbar, .quote, .search, .dock, .drawer, .modal, .toast,
+.ctx-menu, .engine-menu, .suggest, .dropzone{
+  border-radius: var(--r-md);
+}
+.dock-icon-wrap, .dock-label, .mini, .btn, .numinput, .textinput,
+.we-thumb, .icon-grid button, .fontitem, .engine-opt, .menu-ind,
+.ctx-item, .search-btn, .icon-btn{
+  border-radius: var(--r-sm);
+}
+.tabs, .tabs-ind, .seg, .seg-ind{
+  border-radius: var(--r-sm);
+}
+.toggle-track{
+  border-radius: var(--r-sm);
+}
+.toggle-track::after{
+  border-radius: 50%;
+}
+/* 分页滑块的选中块跟着控件走 6px */
+.row-seg .seg-ind{
+  border-radius: var(--r-sm);
+}
+
+/* ---------- 描边分层（1px） ---------- */
+.topbar, .quote, .search, .dock, .drawer, .modal, .toast,
+.ctx-menu, .engine-menu, .suggest{
+  border: 1px solid var(--glass-border);
+}
+
+/* ---------- 去装饰渐变 ---------- */
+.toggle-track::after{
+  background: #FFFFFF;
+}
+html[data-theme="dark"] .toggle-track::after{
+  background: #F7F6F3;
+}
+.dock-del{
+  background: var(--danger);
+}
+
+/* ---------- 去 hover 上浮 / 缩放 ---------- */
+.quote:hover{
+  transform: none;
+}
+.search-btn:hover{
+  transform: none;
+  background: var(--sel-bg);
+}
+.icon-grid button:hover{
+  transform: none;
+}
+.btn.primary:hover{
+  transform: none;
+}
+.btn.ghost:hover{
+  transform: none;
+}
+.btn.danger:hover{
+  transform: none;
+}
+#settingsBtn:hover svg{
+  transform: none;
+}
+.dock-item.dragging .dock-icon-wrap{
+  opacity: 1;
+  background: var(--sel-bg);
+}
+.dock-item.removing{
+  transform: none;
+}
+.dock-del{
+  transform: none;
+}
+.dock-item:hover .dock-del{
+  transform: none;
+}
+
+/* ---------- 动效：只淡入淡出，位移 ≤2px，无 scale ---------- */
+@keyframes pop{
+  from{ opacity: 0; }
+  to  { opacity: 1; }
+}
+@keyframes optIn{
+  from{ opacity: 0; }
+  to  { opacity: 1; }
+}
+@keyframes iconPop{
+  from{ opacity: 0; }
+  to  { opacity: 1; }
+}
+@keyframes ctxIn{
+  from{ clip-path: circle(0 at var(--ctx-x) var(--ctx-y)); opacity: 0; }
+  to  { clip-path: circle(160% at var(--ctx-x) var(--ctx-y)); opacity: 1; }
+}
+@keyframes ctxOut{
+  from{ clip-path: circle(160% at var(--ctx-x) var(--ctx-y)); opacity: 1; }
+  to  { clip-path: circle(0 at var(--ctx-x) var(--ctx-y)); opacity: 0; }
+}
+.ctx-menu{ --ctx-x: 50%; --ctx-y: 50%; animation-duration: var(--dur-enter); animation-timing-function: var(--ease-out); }
+.ctx-menu.closing{ animation-duration: var(--dur-exit); animation-timing-function: var(--ease-in); }
+body.booting #dock,
+body.booting .dock-item{
+  animation: none;
+}
+
+/* 时钟跳字：不再三段式（位移+模糊），只做 120ms 淡出淡入（backlog #6） */
+.cd > i{
+  filter: none;
+  transition: opacity 120ms linear;
+}
+.cd > i.is-exit{
+  opacity: 0;
+  filter: none;
+  transform: none;
+}
+.cd > i.is-start{
+  opacity: 0;
+  filter: none;
+  transform: none;
+  transition: none;
+}
+
+/* 壁纸切换：交给 #wallStage 的 120ms 透明度过渡，不再整屏淡到默认底 */
+#wallStage{
+  transition: opacity 120ms linear;
+}
+
+/* 菜单指示滑块只动 transform（尺寸固定，不再过渡 width/height） */
+.menu-ind{
+  transition: transform var(--t-base) linear;
+}
+
+/* 去玻璃后菜单失去合成层，clip-path 揭示会变成每帧重绘整块（实测打开 104ms）；
+   显式提升为合成层，把揭示动画留在合成器上。 */
+.engine-menu{
+  will-change: clip-path, opacity;
+}
+
+/* 站点图标保留原色，只统一尺寸与裁切 */
+.dock-icon-wrap img,
+#iconPrev{
+  object-fit: contain;
+}
+/* 自动图标：透明 alpha 蒙版 + 主题墨色（currentColor 同款效果） */
+.dock-icon-mask{
+  display: block; width: 100%; height: 100%;
+  background-color: var(--text);
+  pointer-events: none;
+  -webkit-mask-image: var(--mask);
+  mask-image: var(--mask);
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-position: center; mask-position: center;
+  -webkit-mask-size: calc(100% - 18px) calc(100% - 18px);
+  mask-size: calc(100% - 18px) calc(100% - 18px);
+}
+/* 位图/品牌矢量图标缩到与内置线条图标接近的视觉重量（52 → 约 34px 内容） */
+.dock-icon-wrap img{
+  padding: 9px;
+  pointer-events: none;      /* 指针事件交给父级 wrap，彻底避开 <img> 原生拖拽 */
+  -webkit-user-drag: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* ===== 空 Dock 的「＋」占位 ===== */
+.dock-empty-add{
+  width: 54px; height: 58px; flex: none;
+  display: grid; place-items: center;
+  background: transparent;
+  border: 1px dashed var(--stroke);
+  border-radius: var(--r-sm);
+  color: var(--text-soft);
+  cursor: pointer;
+  transition: color var(--t-fast) linear, background var(--t-fast) linear, border-color var(--t-fast) linear;
+}
+.dock-empty-add svg{ width: 22px; height: 22px; }
+.dock-empty-add:hover{ color: var(--text); background: var(--row-hover); border-color: var(--text-soft); }
+
+/* ===== 手动设置图标：紧凑工具栏 + 按钮下方图标浮层 ===== */
+.icon-picker-anchor{ position: relative; }
+.icon-toolbar{
+  display: flex; align-items: center; gap: 12px;
+  margin: 10px 2px 0;
+}
+.icon-actions{ display: flex; gap: 6px; flex-wrap: wrap; }
+.icon-actions .mini.active{
+  background: var(--sel-bg);
+  color: var(--sel-fg);
+  border-color: var(--sel-bd);
+}
+.icon-picker{
+  position: fixed; z-index: 9;
+  padding: 6px;
+  background: var(--glass-strong);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--r-sm);
+}
+.icon-picker:not([hidden]){ animation: pickIn var(--dur-enter) var(--ease-out); }
+@keyframes pickIn{
+  from{ clip-path: inset(0 0 100% 0); opacity: 0; }
+  to  { clip-path: inset(0); opacity: 1; }
+}
+.icon-hint{
+  margin: 7px 2px 2px;
+  font-size: 11px; color: var(--text-soft);
+}
+.icon-grid{
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+  padding: 2px;
+}
+.icon-grid button{
+  border-radius: var(--r-sm);
+  transition: background var(--t-fast) linear, color var(--t-fast) linear, border-color var(--t-fast) linear;
+}
+.icon-grid button:hover{ transform: none; }
+.icon-prev-box{
+  width: 52px; height: 52px;
+  display: grid; place-items: center; overflow: hidden;
+  border-radius: var(--r-sm);
+  background: var(--mini-bg);
+  border: 1px solid var(--stroke);
+}
+.icon-prev-svg{ display: grid; place-items: center; width: 30px; height: 30px; color: var(--text); }
+.icon-prev-svg svg{ width: 28px; height: 28px; }
+.icon-prev-mask{
+  display: block; width: 30px; height: 30px;
+  background-color: var(--text);
+  -webkit-mask-image: var(--mask);
+  mask-image: var(--mask);
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-position: center; mask-position: center;
+  -webkit-mask-size: contain; mask-size: contain;
+}
+#iconPrev{ width: 32px; height: 32px; object-fit: contain; }
+
+/* ===== 弹窗：统一 clip-path 揭示（入场 200ms 减速 / 出场 140ms 加速） ===== */
+.modal{
+  clip-path: inset(0 0 100% 0);
+  opacity: 0;
+  transform: translateY(2px);
+  transition: clip-path var(--dur-exit) var(--ease-in),
+              opacity var(--dur-exit) var(--ease-in),
+              transform var(--dur-exit) var(--ease-in);
+}
+.modal-overlay.open .modal{
+  clip-path: inset(0);
+  opacity: 1;
+  transform: none;
+  transition: clip-path var(--dur-enter) var(--ease-out),
+              opacity var(--dur-enter) var(--ease-out),
+              transform var(--dur-enter) var(--ease-out);
+}
+/* 旧的内层滑入不再用：位移动画违反「位移 ≤2px」 */
+.modal-in{
+  transform: none;
+  opacity: 1;
+  transition: none;
+}
+.modal-overlay{
+  transition: background-color var(--dur-exit) var(--ease-in),
+              visibility 0s linear var(--dur-exit);
+}
+.modal-overlay.open{
+  transition: background-color var(--dur-enter) var(--ease-out),
+              visibility 0s;
+}
+
+/* ===== 非图标浮层：统一入场减速 / 出场加速 ===== */
+.drawer-overlay{
+  transition: opacity var(--dur-exit) var(--ease-in), background-color var(--dur-exit) var(--ease-in);
+}
+.drawer-overlay.show{
+  transition: opacity var(--dur-enter) var(--ease-out), background-color var(--dur-enter) var(--ease-out);
+}
+.drawer{
+  transition: transform var(--dur-exit) var(--ease-in),
+              background-color var(--dur-exit) var(--ease-in),
+              border-color var(--dur-exit) var(--ease-in);
+}
+.drawer.open{
+  transition: transform var(--dur-enter) var(--ease-out),
+              background-color var(--dur-enter) var(--ease-out),
+              border-color var(--dur-enter) var(--ease-out);
+}
+.engine-menu{
+  transition: clip-path var(--dur-exit) var(--ease-in), opacity var(--dur-exit) var(--ease-in);
+}
+.engine-menu.open{
+  transition: clip-path var(--dur-enter) var(--ease-out), opacity var(--dur-enter) var(--ease-out);
+}
+.toast{
+  transition: opacity var(--dur-exit) var(--ease-in), transform var(--dur-exit) var(--ease-in);
+}
+.toast.show{
+  transition: opacity var(--dur-enter) var(--ease-out), transform var(--dur-enter) var(--ease-out);
+}
+
+.cmd-overlay{
+  position: fixed; inset: 0; z-index: 40;
+  display: flex; justify-content: center; align-items: center;
+  padding: 24px;
+  background: transparent;
+  transition: background-color var(--dur-exit) var(--ease-in);
+}
+.cmd-overlay.open{ background: var(--overlay); transition: background-color var(--dur-enter) var(--ease-out); }
+.cmd{
+  width: min(620px, 92vw);
+  max-height: 78vh;
+  display: flex; flex-direction: column;
+  background: var(--glass-strong);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--r-md);
+  overflow: hidden;
+  clip-path: inset(0 0 100% 0);
+  opacity: 0;
+  transform: translateY(2px);
+  transition: clip-path var(--dur-exit) var(--ease-in),
+              opacity var(--dur-exit) var(--ease-in),
+              transform var(--dur-exit) var(--ease-in);
+}
+.cmd-overlay.open .cmd{
+  clip-path: inset(0);
+  opacity: 1;
+  transform: none;
+  transition: clip-path var(--dur-enter) var(--ease-out),
+              opacity var(--dur-enter) var(--ease-out),
+              transform var(--dur-enter) var(--ease-out);
+}
+.cmd-head{
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--stroke);
+}
+.cmd-head > svg{ width: 18px; height: 18px; flex: none; color: var(--text-soft); }
+.cmd-head input{
+  flex: 1; min-width: 0;
+  border: none; outline: none; background: transparent;
+  color: var(--text); font: inherit; font-size: 14px;
+}
+.cmd-head input::placeholder{ color: var(--text-soft); }
+.cmd-list{ flex: 1; min-height: 0; overflow-y: auto; padding: 6px; }
+.cmd-row{
+  width: 100%; display: flex; align-items: center; gap: 12px;
+  padding: 9px 10px; border: none; border-radius: var(--r-sm);
+  background: transparent; color: var(--text);
+  font: inherit; text-align: left; cursor: pointer;
+}
+.cmd-row.sel, .cmd-row:hover{ background: var(--row-hover); }
+.cmd-ic{
+  width: 34px; height: 34px; flex: none;
+  display: grid; place-items: center;
+  border: 1px solid var(--stroke); border-radius: var(--r-sm);
+  color: var(--text); overflow: hidden;
+}
+.cmd-ic svg{ width: 20px; height: 20px; }
+.cmd-ic img{
+  width: 100%; height: 100%; padding: 6px;
+  object-fit: contain;
+}
+.cmd-mask{
+  display: block; width: 100%; height: 100%;
+  padding: 6px;
+  background-color: var(--text);
+  -webkit-mask-image: var(--mask); mask-image: var(--mask);
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-position: center; mask-position: center;
+  -webkit-mask-size: contain; mask-size: contain;
+  box-sizing: border-box;
+}
+.cmd-main{ flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cmd-main b{ font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmd-main small{ font-size: 11.5px; color: var(--text-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmd-go{
+  flex: none; font-size: 11.5px; color: var(--text-soft);
+  opacity: 0;
+  transition: opacity var(--t-fast) linear;
+}
+.cmd-row.sel .cmd-go{ opacity: 1; }
+.cmd-empty{ padding: 22px 14px; color: var(--text-soft); font-size: 12.5px; line-height: 1.8; }
+.cmd-foot{
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 9px 14px;
+  border-top: 1px solid var(--stroke);
+  color: var(--text-soft); font-size: 11.5px;
+}
+.tab-veil{
+  position: absolute; left: 16px; right: 16px; top: 74px; bottom: 16px;
+  border-radius: var(--r-sm);
+  background: transparent;
+  pointer-events: none;
+  z-index: 2;
+}
+.tab-veil.fade{
+  animation: tabVeil 120ms linear;
+}
+@keyframes tabVeil{
+  from{ background-color: var(--paper); }
+  to  { background-color: transparent; }
+}
+html[data-theme="dark"] .tab-veil.fade{
+  animation-name: tabVeilDark;
+}
+@keyframes tabVeilDark{
+  from{ background-color: var(--ink); }
+  to  { background-color: transparent; }
+}

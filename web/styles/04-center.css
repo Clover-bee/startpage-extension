@@ -1,0 +1,308 @@
+/* 中心区：时钟 → 语录 → 搜索框
+   —— 由源 start.html 第 235~421 行切出
+      （逐字节保留，仅两处改动：过渡时长 → tokens.css 的 var(--t-*)；删掉零引用的 @keyframes） */
+/* ============================================================
+   中心区：时钟 → 语录 → 搜索框
+   ============================================================ */
+.center{
+  position:relative; z-index:3;
+  min-height:100vh;
+  display:flex; flex-direction:column; align-items:center; justify-content:flex-start;
+  padding: clamp(84px, 12vh, 140px) 16px 40px;
+}
+
+.clock{ text-align:center; }
+/* 时钟：单色 + 细字重（不再渐变 / 不再发光）；字体由「外观 → 时钟字体」切换 */
+#clockTime{
+  font-size: clamp(46px, 10vw, 104px);
+  /* ★字体与字重走 :root 的两个变量（由 features/clock.mjs 的 applyClockFont 写入）：
+     这样 start.html 的内联脚本能在**文档解析阶段**就把用户选的字体设好 ——
+     否则首帧先用默认字体渲染、模块执行后才换字体，观感就是"刷新时字体会变形"。
+     fallback 分别是「继承页面字体」与原来的 300，所以未设置变量时行为与改动前一致。 */
+  font-family: var(--clock-font, inherit);
+  font-weight: var(--clock-weight, 300);
+  letter-spacing:1px;
+  /* 固定 line-height（默认 normal 会随字体变化，各字体 56–66px 不等）——
+     否则换字体时时钟盒高变化会把下面的搜索框顶得跳位，就是用户看到的「生切」 */
+  line-height:1.25;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+/* 逐位数字：每位一个 <i>，切换走**串行三段式**
+   （旧值上移+模糊+淡出 → 换字 → 新值自下+模糊进场），参考 transitions.dev 的 Text states swap。
+   ★★不要改回"两层交叉淡入淡出"：两层同时半可见且都带模糊时，两个字会糊成一团
+     —— 用户反馈的"切换时字体发虚、有点怪"就是这个（2026-09-17）。
+   ★每位仍**固定宽度**（width:1ch）：`tabular-nums` 不能保证所有字体等宽，
+     宽度随内容变会让整串时钟横向跳（见上一条注释）。
+   ★只用 transform / opacity / filter：都不触发布局，时钟盒高度由 line-height 固定，
+     逐位动画不会顶开下面的搜索框。
+   ★prefers-reduced-motion 由 09-motion.css 全局兜底（过渡禁用 → 瞬切）。 */
+.cd{
+  position:relative; display:inline-block;
+  width:1ch; text-align:center;
+}
+/* 冒号位宽度交还给字体自然宽度：固定 ch 值在不同字体下会与数字间距失配
+   （数字间距只有 1px letter-spacing，冒号位却比字形宽出一大截，视觉断层明显） */
+.cd > i{
+  font-style:normal; display:block;
+  filter:blur(0);            /* 显式给出起点，保证 filter 可插值（none → blur 不能过渡） */
+  transition: opacity var(--t-fast) var(--ease),
+              filter var(--t-fast) var(--ease),
+              transform var(--t-fast) var(--ease);
+}
+/* ① 旧值退场：向上微移 + 模糊 + 淡出 */
+.cd > i.is-exit{ opacity:0; filter:blur(2px); transform:translateY(-4px); }
+/* ② 新值起点：下方微移 + 模糊 + 透明；先关过渡，让它"瞬移"到这个起点不产生动画 */
+.cd > i.is-start{ opacity:0; filter:blur(2px); transform:translateY(4px); transition:none; }
+
+.quote{
+  position:fixed; top:20px; left:20px; z-index:4;
+  max-width:min(460px, 66vw);
+  padding:9px 18px;
+  font-size:13.5px; color:var(--text);
+  text-align:left;
+  background: var(--glass);
+  border:1px solid var(--glass-border);
+  border-radius:999px;
+  cursor:pointer;
+  /* ★过渡里没有 transform：.quote.pop 的关键帧也在动 transform，而关键帧期间过渡是失效的，
+     两者同时声明等于让 hover 抬升被吃掉（触发 pop 时表现为"点了没反应"）。 */
+  /* ★初始透明：文字由 JS 填（initQuote），在那之前它只是个空胶囊 —— 配合下面的
+     `.quote:empty` 规则，刷新时就不会先露出一个"没有文字的小毛玻璃"。 */
+  opacity:0;
+  transition: opacity var(--t-base) var(--ease), background-color var(--t-slow) var(--ease), border-color var(--t-slow) var(--ease), color var(--t-slow) var(--ease);
+}
+.quote.pop{ animation: pop var(--t-slower) var(--ease); }
+/* 有文字才可见（内容一到就淡入，见上面 transition 里的 opacity 一项） */
+.quote:not(:empty){ opacity:1; }
+/* 空壳不画视觉：`#quote` 在 HTML 里是紧贴的空标签，文字要等模块执行（initQuote）——
+   在那之前把毛玻璃背景/描边/投影全部去掉，就不会出现"左上角一个小圆毛玻璃"的割裂感。
+   ★:empty 要求标签内**一个字符都没有**（空白、换行都算内容）：start.html 里是
+     `<button id="quote" class="quote" title="点击换一句"></button>` 紧贴写法，成立；
+     将来若把 HTML 格式化出换行/缩进，这条会**静默失效**（元素不再是 :empty）——
+     那时改用 `hidden` 属性 + renderQuote/initQuote 里揭开。
+   ★pointer-events 一并关掉：空壳不该可点（否则会触发一次换句）。 */
+.quote:empty{
+  background:none;
+  border-color:transparent;
+  pointer-events:none;
+}
+
+/* ---------- 一体化搜索框 ---------- */
+.search{
+  position:relative;
+  margin-top:36px;
+  width:min(640px, 92vw);
+  height:58px;
+  display:flex; align-items:center;
+  background: var(--glass);
+  border:1px solid var(--glass-border);
+  border-radius:var(--r-md);
+  transform: translateZ(0);   /* 独立合成层：内部按钮 hover 重绘时不拖累整块搜索框 */
+  transition: border-color var(--t-slow) var(--ease), background-color var(--t-slow) var(--ease);
+}
+/* ★搜索框聚焦**不做任何额外视觉变化**（2026-09-17 按用户要求）：
+   原先的光晕与描边变色都已移除，聚焦时只靠输入光标提示。 */
+
+.engine-btn{
+  align-self:stretch;
+  /* ★固定宽度（原来是 min-width:118px）：引擎名字长短不同会把按钮撑宽/收窄，
+     而它右边紧邻搜索按钮 —— 宽度一变，搜索按钮就跟着移动。
+     实测"锁定旧宽度 → 量新宽度 → 写上去靠 CSS 过渡补间"这条路**不可靠**
+     （8 个引擎里只有 2 个真跑出了过渡，其余是瞬跳），于是改为**从根上消除这次移动**：
+     按钮宽度恒定，名字在内部变化，右侧按钮纹丝不动。这也更符合"无缝"的本意。
+     宽度按最宽的名字（YouTube ≈ 53px）取：padding 12+10 + 图标 26 + gap 8 + 名字 53 + gap 8 + 箭头 14 ≈ 134。
+     ★内容**左对齐**（默认）+ 箭头紧跟文字（原来 margin-left:auto 推到最右 —— 空白全堆在
+     名字与箭头之间，看着像间距过大）。★不要改成居中：居中时图标位置会随名字长度浮动
+     （YouTube 变长图标左移、百度变短图标右移），而图标飞行是按起飞那一刻的位置算落点的，
+     于是"飞过去的位置"和"按钮实际位置"错开 —— 落位就会跳变（实测踩过这个坑）。 */
+  /* ★宽度**自适应内容**（不再固定 134px）：固定宽度在名字短时（Bing/DDG）会留下大片空白
+     （"箭头离提示字太远"）。自适应后内容贴合、箭头紧跟。
+     ★不要再"锁旧宽 + width 过渡"：锁住的那段时间里名字已经换成更长的，空间不够就会被压缩
+     → 又出现省略号（实测踩过）。现在宽度**立即贴合**（不截断），
+     被它推动的输入框与提示字，用 JS 的 translate FLIP 做平滑（见 search.mjs 的 slideAlongLayout）。 */
+  flex:none;
+  padding:0 10px 0 12px;
+  display:flex; align-items:center; gap:8px;
+  background:transparent; border:none;
+  color:var(--text); cursor:pointer;
+  transition: color var(--t-slow) var(--ease);
+  font-size:13px;
+}
+.engine-btn #engineName{
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  max-width:66px;
+}
+/* 去掉浏览器默认的 focus 轮廓（截图里按钮那圈黑框）：项目里 #searchInput 等已关，
+   这里漏掉了 —— 点过引擎按钮后焦点留在上面就会画一圈。与全站其它可点元素保持一致。 */
+.engine-btn:focus, .engine-btn:focus-visible, .search-btn:focus, .search-btn:focus-visible{ outline:none; }
+.engine-btn .chev{ width:var(--ic-xs); height:var(--ic-xs); color:var(--text-soft); transition: transform var(--t-base); }
+.engine-btn.open .chev{ transform: rotate(180deg); }
+
+/* ---- 引擎切换：A 时间连续（方向 + 交错） + C 控件形态（图标呼吸） ----
+   图标与文字各自走"退场 → 换内容 → 进场"三段式，方向由**菜单里的相对位置**决定
+   （更靠后的项 → 内容向上接力，符合"往下翻页"的直觉）。
+   ★★不要改成"两层交叉淡入淡出"：两层同时半透明会糊成一团（时钟动画那轮已经踩过这个坑）。
+   ★filter 显式给 blur(0) 起点：`none → blur()` 不能插值。
+   ★图标用 --spring（Q 弹），文字用 --ease 且晚 40ms —— 形成"图标先落、文字跟进"的接力层次。 */
+.engine-btn #engineChip,
+.engine-btn #engineName{
+  filter: blur(0);
+  transition: opacity var(--t-fast) var(--ease),
+              transform var(--t-fast) var(--ease),
+              filter var(--t-fast) var(--ease);
+}
+.engine-btn #engineChip{ transition-timing-function: var(--spring); }
+/* 文字：比图标晚 40ms 动（形成"图标先落、文字跟进"的接力层次）。
+   注意：这里**不再**让 width 参与过渡 —— 按钮宽度已固定，宽度不再变化（见 .engine-btn 的注释）。 */
+.engine-btn #engineName{ transition-delay: 40ms; }
+
+/* 退场：按方向移出 + 模糊 + 淡出；图标同时轻微缩小 */
+.engine-btn #engineChip.is-exit-up{ opacity:0; filter:blur(1.5px); transform: translateY(-6px) scale(.88); }
+.engine-btn #engineChip.is-exit-down{ opacity:0; filter:blur(1.5px); transform: translateY(6px) scale(.88); }
+.engine-btn #engineName.is-exit-up{ opacity:0; filter:blur(1.5px); transform: translateY(-6px); }
+.engine-btn #engineName.is-exit-down{ opacity:0; filter:blur(1.5px); transform: translateY(6px); }
+
+/* 进场起点：关掉过渡瞬移到起点，再移除类让它过渡归位（图标从略大处"呼吸"回落） */
+.engine-btn #engineChip.is-start-down{ opacity:0; filter:blur(1.5px); transform: translateY(6px) scale(1.08); transition:none; }
+.engine-btn #engineChip.is-start-up{ opacity:0; filter:blur(1.5px); transform: translateY(-6px) scale(1.08); transition:none; }
+.engine-btn #engineName.is-start-down{ opacity:0; filter:blur(1.5px); transform: translateY(6px); transition:none; }
+.engine-btn #engineName.is-start-up{ opacity:0; filter:blur(1.5px); transform: translateY(-6px); transition:none; }
+
+.chip{
+  width:26px; height:26px; border-radius:50%; flex:none;
+  display:grid; place-items:center;
+}
+.engine-opt .chip{ flex:none; width:22px; height:22px; display:flex; align-items:center; justify-content:center; }
+.chip svg{ width:var(--ic-lg); height:var(--ic-lg); display:block; }
+
+#searchInput{
+  flex:1; min-width:0; height:100%;
+  padding:0 18px;
+  background:transparent; border:none; outline:none;
+  font-size:16px; color:var(--text);
+}
+#searchInput::placeholder{ color:var(--text-soft); }
+
+/* 搜索按钮：跟随方案 A（全中性白）—— 与页签滑块/分段选中共用同一组 --sel-* 变量 */
+.search-btn{
+  width:46px; height:46px; margin-right:7px; flex:none;
+  display:grid; place-items:center;
+  border:1px solid var(--sel-bd); border-radius:var(--r-sm);
+  background: var(--sel-bg); color: var(--sel-fg);
+  cursor:pointer;
+  transition: transform var(--t-base) var(--ease), filter var(--t-base) var(--ease);
+}
+.search-btn svg{ width:var(--ic-md); height:var(--ic-md); }
+.search-btn:hover{ transform: scale(1.06); }
+/* ★hover 上别再挂 filter：给子元素加 filter 会逼父级重新采样，
+   鼠标划过时父级会出现一帧底色突变。 */
+.search-btn:active{ transform: scale(.96); }
+
+/* 收起过程中把边框与阴影先隐掉：否则 1px 边框在高度接近 0 时上下挤在一起，看着像一条粗框 */
+/* 引擎下拉菜单 */
+.engine-menu.open{
+  max-height: min(300px, 58vh);
+  opacity:1;
+  clip-path: inset(0 0 0 0);
+  pointer-events:auto;
+  overflow-y:hidden;        /* ★展开过程中不滚动：auto 会在展开途中冒出滚动条，抖动还挤压文字。 */
+  /* ★只过渡合成属性：clip-path 揭示 + opacity。
+     旧版过渡的布局属性每项都要逐帧重排/重绘（实测 Layout 43 次）。
+     菜单是 fixed 覆盖层，揭示它不会推动页面，所以可以一次性按最终尺寸布局、只做裁剪动画。 */
+  transition: clip-path var(--t-slower) var(--ease),
+              opacity var(--t-fast) var(--ease);
+}
+.engine-menu{
+  position:fixed; z-index:40;
+  transform-origin: top left;
+  /* 收起态：整块被裁到 0 高 + 透明（不再改 max-height/padding，避免逐帧布局） */
+  max-height: min(300px, 58vh);
+  opacity:0;
+  clip-path: inset(0 0 100% 0);
+  pointer-events:none;
+  transition: clip-path var(--t-slow) var(--ease),
+              opacity var(--t-base) var(--ease);
+  overflow-y:hidden;
+  width:308px;
+  padding:6px;
+  display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:2px;
+  /* 毛玻璃回来了，用一半的模糊半径（--glass-blur-menu:16px）：
+     24px 在这个面积上每帧重采样要 70–100ms，16px 观感几乎一样、开销小一截。 */
+  background: var(--glass);
+  border-style:solid;
+  border-width:1px;
+  border-color: var(--glass-border);
+  border-radius:var(--r-md);
+}
+/* 展开动画结束后才允许滚动（JS 加类） */
+.engine-menu.open.scrollable{ overflow-y:auto; }
+.engine-opt{
+  /* 这里原本叠了三重分层提示（translateZ(0) + backface-visibility + 常驻 will-change），
+     8 个选项各自占一个合成层。入场动画只跑一次，交给浏览器自动提升即可。 */
+  width:100%; min-width:0; height:40px; display:flex; align-items:center; gap:8px;
+  padding:0 10px; border:none; border-radius:var(--r-sm);
+  background:transparent; color:var(--text);
+  font-size:12.5px; cursor:pointer;
+  /* ★不再逐个做 optIn：整块菜单已经用 clip-path 揭开，条目再各自动一次是重复的。 */
+  transition: background var(--t-fast), color var(--t-slow) var(--ease);
+}
+.engine-opt .opt-name{
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;   /* 淡化时文字渲染稳定，避免视觉抖动 */
+  min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+/* 菜单项要盖在指示滑块之上：滑块是 absolute(z-index:0)，项必须定位才吃 z-index */
+.engine-opt{ position:relative; z-index:1; }
+/* hover / active 的底色改由 .menu-ind 滑块统一承担（两个都用底色会叠成"双底"） */
+.engine-opt:hover{ background: transparent; }
+.engine-opt.active{ background: transparent; }
+/* 菜单项指示滑块（JS 创建，随 hover 滑动、移开回落当前引擎） */
+.menu-ind{
+  position:absolute; left:0; top:0; z-index:0; border-radius:var(--r-sm);
+  background: var(--glass-strong);
+  pointer-events:none;
+  transition: transform var(--t-base) var(--ease), width var(--t-base) var(--ease), height var(--t-base) var(--ease);
+}
+.engine-opt .check{ margin-left:auto; width:var(--ic-xs); height:var(--ic-xs); flex:none; color:#7fb7ff; opacity:0; transition: opacity var(--t-fast); }
+.engine-opt.active .check{ opacity:1; }
+
+/* ---- B · 图标从菜单飞入按钮 ----
+   飞行层挂在 <body> 下（不是 .search 里）：给搜索框后代加动效会逼父级重绘，独立层可以避开。 */
+.fly-layer{ position:fixed; inset:0; z-index:50; pointer-events:none; }
+/* 三层各管一个 transform 分量，互不干扰（见 09-motion.css 里 flyX/flyY/flyScale 的说明）。
+   起点用 left/top 而非 transform —— 这样每层的 transform 可以只做自己的那一件事。 */
+.fly-move{ position:absolute; left:var(--fx); top:var(--fy); animation: flyMove var(--t-slow) var(--ease) forwards; }
+.fly-chip{
+  position:relative; display:grid; place-items:center;
+  animation: flyScale var(--t-slow) var(--ease) forwards;
+}
+.fly-chip svg{ width:100%; height:100%; display:block; }
+/* 飞行期间按钮图标保持不可见（由飞行图标代表它），落位时再显形 */
+#engineChip.is-flying{ opacity:0; }
+
+/* 搜索联想词框（毛玻璃，与引擎菜单同一设计语言） */
+.suggest{
+  position:fixed; z-index:39;
+  padding:6px;
+  max-height:min(320px, 56vh); overflow-y:auto;
+  background: var(--glass);
+  border-style:solid; border-width:1px;   /* ★必须显式写 1px：不写就是 medium(3px)，JS 按 1px 算高度会裁掉末行 */
+  border-color: var(--glass-border);
+  border-radius:var(--r-md);
+}
+.suggest-item{
+  width:100%; min-width:0; height:38px;
+  display:flex; align-items:center; gap:10px;
+  padding:0 12px; border:none; border-radius:var(--r-sm);
+  background:transparent; color:var(--text);
+  font-size:13.5px; text-align:left; cursor:pointer;
+  transition: background var(--t-fast), color var(--t-slow) var(--ease);
+  animation: optIn var(--t-base) ease both;
+}
+.suggest-item .sg-ic{ width:16px; height:16px; flex:none; color:var(--text-soft); }
+.suggest-item .sg-text{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.suggest-item:hover{ background: var(--glass); }
+.suggest-item.active{ background: var(--glass-strong); }
+.suggest-item.suggest-empty{ color:var(--text-soft); cursor:default; }
+.suggest-item.suggest-empty:hover{ background:transparent; }

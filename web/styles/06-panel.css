@@ -1,0 +1,231 @@
+/* 设置面板（悬浮式：脱离右边缘的圆角卡片，高度随内容自适应并垂直居中）
+   —— 由源 start.html 第 549~784 行切出
+      （逐字节保留，仅两处改动：过渡时长 → tokens.css 的 var(--t-*)；删掉零引用的 @keyframes） */
+/* ============================================================
+   设置面板（悬浮式：脱离右边缘的圆角卡片，高度随内容自适应并垂直居中）
+   ============================================================ */
+.drawer-overlay{
+  position:fixed; inset:0; z-index:6;
+  background: var(--overlay);                                       /* 兜底：不支持 color-mix 的旧内核 */
+  background: color-mix(in srgb, var(--overlay) 52%, transparent);   /* 悬浮面板只轻微压暗、不做模糊 */
+  opacity:0; pointer-events:none;
+  transition: opacity var(--t-slow), background-color var(--t-slow) var(--ease);
+}
+.drawer-overlay.show{ opacity:1; pointer-events:auto; }
+
+.drawer{
+  position:fixed; top:50%; right:20px; z-index:7;
+  width:min(360px, calc(100vw - 40px));
+  max-height: calc(100vh - 40px);      /* 内容少时按内容高度，多了则内部滚动 */
+  padding:18px 16px;
+  display:flex; flex-direction:column;
+  overflow-y:auto; overflow-x:hidden;
+  scrollbar-width:none; -ms-overflow-style:none;   /* 隐藏滚动条：仍可用滚轮/触控板滚动 */
+  background: var(--glass);
+  border:1px solid var(--glass-border);
+  border-radius:var(--r-md);
+  transform: translate(calc(100% + 40px), -50%);   /* 关闭态：从右侧滑出（设置面板保持不动） */
+  /* ★过渡里**没有 height**，也**不准**加：抽屉高度一律由 JS 逐帧写内联 height 驱动
+     （切页签走 drawer.mjs 的 slideHeight）。
+     原因：量目标高度时必须临时写 `height:auto`，那一笔会毁掉 height 过渡的起点，
+     实测前 1/4 时间吃掉约 70% 位移 —— 观感就是"过渡被切掉了"（2026-09-17 修）。
+     一个属性只留一种驱动，别再往 transition 里加 height。 */
+  transition: transform var(--t-slower) var(--ease), background-color var(--t-slow) var(--ease), border-color var(--t-slow) var(--ease);
+}
+.drawer.open{ transform: translate(0, -50%); }
+.drawer::-webkit-scrollbar{ width:0; height:0; }   /* WebKit/Blink 内核下同样隐藏滚动条 */
+/* ---------- 悬浮设置面板：页签 + 行式列表（2026-09-13 简洁化） ---------- */
+.tabs{
+  position:relative;
+  display:flex; gap:4px; padding:3px; margin:2px 0 4px;
+  background: var(--tabs-bg);
+  border:1px solid var(--glass-border);
+  border-radius:999px;
+}
+/* 页签滑块：一个绝对定位的胶囊，切换时平移过去（不再靠按钮自身背景） */
+.tabs-ind{
+  position:absolute; left:0; top:3px; bottom:3px; width:0; z-index:0;
+  border-radius:999px; background: var(--sel-bg);
+  border:1px solid var(--sel-bd);
+  transition: transform var(--t-base) var(--ease), width var(--t-base) var(--ease);
+  pointer-events:none;
+}
+.tabs button{
+  position:relative; z-index:1; flex:1; padding:7px 0;
+  border:none; border-radius:999px; background:transparent; color:var(--text-dim);
+  font-family:inherit; font-size:12.5px; font-weight:600; cursor:pointer;
+  transition: color var(--t-base) var(--ease);
+}
+.tabs button:hover{ color:var(--text); }
+.tabs button.active{ color:var(--text); }
+
+/* flex:none：抽屉是 height:auto + max-height 的滚动容器，默认 flex-shrink:1 会在内容
+   超过 max-height 时把面板/列表挤扁（该由抽屉自己滚动，而不是压缩内容） */
+.tpanel{ flex:none; display:flex; flex-direction:column; padding-top:2px; transition: opacity var(--t-fast) var(--ease); }
+
+/* 行式操作项：左文字 + 右控件/箭头 */
+.row{
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+  width:100%; min-height:46px; padding:6px 2px;
+  border:none; border-bottom:1px solid var(--stroke);
+  background:transparent; text-align:left;
+  font-family:inherit; font-size:13.5px; color:var(--text);
+  cursor:pointer; transition: opacity var(--t-base) var(--ease);
+}
+.row.last, .toggle-line.last{ border-bottom:none; }
+.row:hover .lb, .row:hover .chev, .row:hover .rowval{ opacity:.72; }   /* 只淡化文字/图标：原来整行 opacity 会把行内按钮一起变淡 */
+.row .lb{ min-width:0; }
+.row .lb small{
+  display:block; margin-top:2px; font-size:11px; color:var(--text-soft);
+  max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.row .chev{ width:15px; height:15px; flex:none; color:var(--text-soft); }
+.row.danger .lb, .row.danger .chev{ color:var(--danger); }
+
+/* 行内小按钮 */
+.mini{
+  flex:none; padding:5px 12px; border-radius:var(--r-sm);
+  border:1px solid var(--stroke); background: var(--mini-bg);
+  color:var(--text-dim); font-family:inherit; font-size:11.5px;
+  cursor:pointer; transition: background var(--t-base) var(--ease), color var(--t-base) var(--ease), border-color var(--t-base) var(--ease);
+}
+.mini:hover{ color:var(--text); background: var(--mini-bg-hover); }
+.mini.danger{ color:var(--danger); border-color: rgba(232,105,127,.34); }
+.mini.danger:hover{ color:#fff; background: var(--danger); border-color: var(--danger); }
+.mini.active{ background: var(--sel-bg); color: var(--sel-fg); font-weight:600; }
+
+/* 位置微调：小标题行 + 3×3 方向盘 */
+.adj-label{ padding:8px 2px 0; font-size:11px; letter-spacing:1.2px; color:var(--text-dim); font-weight:600; }
+
+/* 行内右侧取值 / 双按钮组 / 可编辑数值 / 时钟字体列表 */
+.rowval{ flex:none; max-width:168px; font-size:12.5px; color:var(--text-dim);
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.rowbtns{ display:flex; gap:6px; flex:none; }
+.numinput{
+  flex:none; width:64px; padding:5px 9px; text-align:right; font-family:inherit;
+  border:1px solid var(--stroke); border-radius:var(--r-sm);
+  background: var(--inp-bg); color:var(--text);
+  font-size:12.5px; font-variant-numeric:tabular-nums;
+  transition: border-color var(--t-base) var(--ease), background-color var(--t-base) var(--ease);
+}
+.numinput:focus{ border-color: var(--focus-bd); background: var(--focus-bg); }
+.chevdown{ transform: rotate(-90deg); transition: transform var(--t-base) var(--ease); }
+.chevdown.open{ transform: rotate(0deg); }
+/* ---------- 共用原语：手风琴（可折叠区） ----------
+   设置面板的「当前壁纸 / 壁纸调整 / WE 列表 / 时钟字体列表」与弹窗里的「图标来源」
+   都用这一套：外层是 grid 轨道，展开 = 0fr → 1fr；内层负责裁剪与内边距。
+
+   ★为什么用 grid 轨道而不是逐帧写 height：
+     1) 补间交给样式表，JS 只切一个 .open 类；内容一变高度自己就跟着补间 ——
+        于是"改内容之前先量一次旧高度"那套约定（以及为此存在的
+        slideToContent / naturalHeight 两个 API）整个消失；
+     2) 不再有"逐帧写内联 height"与"CSS 过渡"两套驱动互相打架的问题。
+   ★外层不能有 padding/border：border-box 下 0fr 仍会占 8px，收尾切 hidden 时会跳一下。
+   ★外层内层都要 flex:none：外层是 .tpanel 的 flex 子项、内层是外层的 flex 子项，
+     默认 flex-shrink:1 会在轨道由 0 变 1 的过程中把内容压扁。
+   ★逻辑状态由 .open 类承载；收起时等过渡结束才加 hidden（见 web/js/ui/accordion.mjs）。 */
+.acc{
+  flex:none; display:grid; grid-template-rows:0fr;
+  transition: grid-template-rows var(--t-base) var(--ease);
+}
+.acc.open{ grid-template-rows:1fr; }
+.acc-in{ flex:none; min-height:0; overflow:hidden; }
+/* 需要内边距与分隔线的那两个（WE 列表 / 时钟字体列表） */
+.acc-in.pad{ display:flex; flex-direction:column; padding:2px 0 6px; border-bottom:1px solid var(--stroke); }
+.fontitem{
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  width:100%; padding:9px 10px; border:none; border-radius:var(--r-sm);
+  background:transparent; color:var(--text); font-family:inherit; font-size:12.5px;
+  text-align:left; cursor:pointer;
+  transition: background-color var(--t-base) var(--ease), color var(--t-base) var(--ease);
+}
+.fontitem:hover{ background: var(--row-hover); }
+.fontitem.active{ background: var(--sel-bg); color: var(--sel-fg); font-weight:600; }
+.fontitem .check{ width:14px; height:14px; flex:none; opacity:0; color:var(--text); }
+.fontitem.active .check{ opacity:1; }
+
+/* 行内分段控件（视频编码 / 应用方式 / 适应模式） */
+.row-seg{ flex:1; min-width:0; margin:0; padding:3px; }
+.row-seg button{ font-size:11px; padding:6px 3px; }
+/* 滑块版分段控件（.seg + .seg-ind）：胶囊绝对定位，切换时平移过去；
+   选中底色由胶囊承担，按钮自身不再画背景/边框 —— 否则切换瞬间两层色叠在一起会闪 */
+.seg.slider-seg{ position:relative; }
+.seg-ind{
+  position:absolute; top:4px; bottom:4px; left:0; width:0; z-index:0;
+  border-radius:999px; background: var(--sel-bg);   /* 全圆胶囊：与页签滑块一致 */
+  border:1px solid var(--sel-bd);
+  transition: transform var(--t-base) var(--ease), width var(--t-base) var(--ease);
+  pointer-events:none;
+}
+.row-seg .seg-ind{ top:3px; bottom:3px; border-radius:999px; }
+.seg.slider-seg button{ position:relative; z-index:1; }
+.seg.slider-seg button.active{
+  background:transparent; border-color:transparent; color: var(--sel-fg);
+}
+
+/* 背景模糊 / 视频低功耗：沿用 toggle 结构，外观并入行式列表 */
+.toggle-line{ margin-top:0; min-height:46px; padding:6px 2px; border-bottom:1px solid var(--stroke); }
+.toggle-line .toggle-label{ font-weight:400; font-size:13.5px; }
+.toggle-line .toggle-label small{
+  display:block; margin-top:2px; font-size:11px; color:var(--text-soft); line-height:1.5;
+}
+/* 调整壁纸期间：抽屉更透明，方便透过面板直接看全屏效果。
+   --glass 本身就是 rgba(...)，所以直接按 46% 混一遍；模糊取 --glass-blur 的 35%
+   （用户自己设的模糊度在"调整中"也依然成比例保留）。 */
+@supports (background: color-mix(in srgb, red 50%, transparent)) {
+  .drawer.see-wall{
+    background: color-mix(in srgb, var(--glass) 46%, transparent);
+  }
+}
+
+/* 注：这里原本有一段没有选择器的声明块（padding/圆角/flex），
+   被浏览器当作语法错误整块丢弃 —— 即它从来没有生效过。不知原作者想命中哪个元素，
+   故直接删掉、不擅自补选择器（补了会改变现有外观）。 */
+/* 转码/上传状态块与"有没有壁纸"整组：都用上面的 .acc / .acc-in
+   （外层管轨道、内层管裁剪与内边距），这里不再单独定义。 */
+/* 视频优化工具：上传转码状态与格式选择 */
+.opt-status{
+  display:flex; align-items:center; gap:8px; margin-top:12px;
+  padding:10px 12px; border-radius:var(--r-sm);
+  background: var(--glass); color:var(--text-soft); font-size:12.5px;
+}
+.spinner{
+  width:14px; height:14px; flex:none;
+  border:2px solid var(--text-soft); border-top-color:transparent;
+  border-radius:50%; animation:spin .8s linear infinite;
+}
+@keyframes spin{ to{ transform:rotate(360deg); } }
+
+/* ---------- 壁纸调整：缩放 + 位移（实时预览） ---------- */
+.wall-adjust{ margin-top:12px; }
+.wall-fit-seg{ margin:0; }   /* 适应模式：完整/铺满（复用 .seg 基础样式） */
+.wall-fit-seg button{ font-size:12.5px; }
+
+.btn{
+  display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  padding:9px 15px;
+  border:none; border-radius:var(--r-sm);
+  font-size:13px; color:var(--text);
+  cursor:pointer;
+  transition: transform var(--t-base) var(--spring), filter var(--t-base), background var(--t-base);
+}
+.btn:active{ transform:scale(.97); }
+.btn.primary{
+  background: var(--sel-bg); color: var(--sel-fg); font-weight:600;
+  border:1px solid var(--sel-bd);
+}
+.btn.primary:hover{ transform: none; }
+/* 次要按钮：只在弹窗里用，半透明底色 + 描边。 */
+.btn.ghost{
+  background: var(--glass-strong);
+  border:1px solid var(--glass-border);
+}
+.btn.ghost:hover{ background: var(--glass-strong); transform: none; }
+.btn.danger{
+  background: var(--danger); color:#fff; font-weight:600;   /* 危险色保留，但由红橙渐变改为平色，与 .mini.danger 一致 */
+}
+.btn.danger:hover{ transform: none; }
+/* （hover 不再用 filter:brightness：与毛玻璃同层时会导致父级 backdrop 重新采样而闪一下） */
+.btn.block{ width:100%; }
+
+/* 本地数据：配置备份按钮行 */

@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>起始页</title>
+
+<!-- 样式：源码按职责拆成 web/styles/00-tokens.css ~ 09-motion.css 十个文件（改哪块找哪个文件），
+     由服务器按文件名顺序合并成一份后送出（GET /app.css，见 server/routes/assets.mjs）——
+     源码保持分模块，浏览器只需 1 个请求。改任一 css 刷新即生效；调试时可照旧单独访问
+     某个文件（web/styles/05-dock.css 等，静态路由照样提供）。 -->
+<link rel="stylesheet" href="/app.css">
+<!-- 空 favicon：避免每次加载都去请求 /favicon.ico 吃 404 -->
+<link rel="icon" href="data:,">
+
+<!-- preload:begin
+<link rel="modulepreload" href="web/js/boot.mjs">
+<link rel="modulepreload" href="web/js/main.mjs">
+<link rel="modulepreload" href="web/js/core/config.mjs">
+<link rel="modulepreload" href="web/js/core/dom.mjs">
+<link rel="modulepreload" href="web/js/core/store.mjs">
+<link rel="modulepreload" href="web/js/core/toast.mjs">
+<link rel="modulepreload" href="web/js/features/clock.mjs">
+<link rel="modulepreload" href="web/js/features/dock-editor.mjs">
+<link rel="modulepreload" href="web/js/features/dock/index.mjs">
+<link rel="modulepreload" href="web/js/features/panels/backup.mjs">
+<link rel="modulepreload" href="web/js/features/panels/drawer.mjs">
+<link rel="modulepreload" href="web/js/features/panels/look-inputs.mjs">
+<link rel="modulepreload" href="web/js/features/quote.mjs">
+<link rel="modulepreload" href="web/js/features/search.mjs">
+<link rel="modulepreload" href="web/js/features/wallpaper/apply.mjs">
+<link rel="modulepreload" href="web/js/features/wallpaper/render.mjs">
+<link rel="modulepreload" href="web/js/features/wallpaper/source.mjs">
+<link rel="modulepreload" href="web/js/features/wallpaper/video-loop.mjs">
+<link rel="modulepreload" href="web/js/features/wallpaper/geometry.mjs">
+<link rel="modulepreload" href="web/js/core/backup-schema.mjs">
+<link rel="modulepreload" href="web/js/core/rank.mjs">
+<link rel="modulepreload" href="web/js/features/wallpaper/idle.mjs">
+<link rel="modulepreload" href="web/js/features/wallpaper/interactions.mjs">
+<link rel="modulepreload" href="web/js/features/wallpaper/look-fold.mjs">
+<link rel="modulepreload" href="web/js/features/wallpaper/look.mjs">
+<link rel="modulepreload" href="web/js/features/wallpaper/transform.mjs">
+<link rel="modulepreload" href="web/js/features/wallpaper/ui-sync.mjs">
+<link rel="modulepreload" href="web/js/features/wallpaper/we.mjs">
+<link rel="modulepreload" href="web/js/ui/indicator.mjs">
+<link rel="modulepreload" href="web/js/ui/theme.mjs">
+<link rel="modulepreload" href="web/js/assets/engines.mjs">
+<link rel="modulepreload" href="web/js/assets/icons.mjs">
+<link rel="modulepreload" href="web/js/core/idb.mjs">
+<link rel="modulepreload" href="web/js/core/net.mjs">
+<link rel="modulepreload" href="web/js/features/dock/context-menu.mjs">
+<link rel="modulepreload" href="web/js/features/dock/drag.mjs">
+<link rel="modulepreload" href="web/js/features/dock/magnify.mjs">
+<link rel="modulepreload" href="web/js/features/wallpaper/media-layer.mjs">
+<link rel="modulepreload" href="web/js/ui/accordion.mjs">
+<link rel="modulepreload" href="web/js/ui/modal.mjs">
+<link rel="modulepreload" href="web/js/ui/motion.mjs">
+<link rel="modulepreload" href="web/js/ui/progress.mjs">
+<link rel="modulepreload" href="web/js/ui/wall-adjust.mjs">
+<link rel="modulepreload" href="web/js/features/dock/render.mjs">
+<link rel="modulepreload" href="web/js/features/dock/store.mjs">
+<!-- preload:end -->
+
+<!-- 首屏变量（必须同步执行、且在 body 绘制之前）：
+     主题、界面毛玻璃、壁纸模糊、**时钟字体**这几组值存在 localStorage，主脚本是 module（延迟执行），
+     在这里先写进 :root / data-theme，刷新时才不会先闪暗色、或先看到旧值再跳一下。
+     ★时钟字体为什么也放这里：字体表在 web/js/features/clock.mjs 里，module 拿不到之前只能
+       先用默认字体渲染、之后再换 → 观感就是"刷新时字体会变形"。所以 clock.mjs 把**算好的结果**
+       （font-family 字符串 + 字重）落盘，这里读出来直接设成 CSS 变量，首帧即最终字体。
+     取值口径与 web/js/features/wallpaper/transform.mjs、features/clock.mjs 完全一致
+     （钳到合法区间，非法值忽略）。
+     ★这是本页唯一的非 module 脚本之一，改动时务必保持"零依赖、绝不抛错"。 -->
+<script src="web/js/boot-sync-1.js"></script>
+</head>
+<body>
+
+<!-- ===== 图标 sprite =====
+     把重复出现的线条图标收成一份，页面里用 <use href="#i-xxx"> 引用。
+     这些都是"继承型"呈现属性（fill/stroke/stroke-width/stroke-linecap/stroke-linejoin），
+     会从引用处的 <svg> 继承进来，所以调用方照旧写 class + viewBox + 这几个属性即可。 -->
+<svg class="sprite" aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden">
+  <defs>
+    <g id="i-chev-r"><polyline points="9,6 15,12 9,18"/></g>
+    <g id="i-chev-d"><polyline points="6,9 12,15 18,9"/></g>
+    <g id="i-check"><polyline points="20,6 9,17 4,12"/></g>
+    <g id="i-x"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></g>
+    <g id="i-plus"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></g>
+    <g id="i-trash"><polyline points="3,6 5,6 21,6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></g>
+    <g id="i-dots"><circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/></g>
+    <g id="i-search"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></g>
+    <g id="i-upload"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7,9 12,4 17,9"/><line x1="12" y1="4" x2="12" y2="16"/></g>
+  </defs>
+</svg>
+
+<!-- ===== 背景层 ===== -->
+<div id="wallpaper" aria-hidden="true">
+  <div id="wallStage">
+    <img id="wallpaperImg" alt="" draggable="false" hidden>
+    <video id="wallpaperVideo" muted loop playsinline preload="auto"></video>
+    <!-- 视频 A/B 循环的备用路：短循环交接用，默认隐藏（见 video-loop.mjs） -->
+    <video id="wallpaperVideoB" muted playsinline preload="auto"></video>
+  </div>
+</div>
+
+<!-- ===== 顶部工具栏 ===== -->
+<header class="topbar">
+  <button id="themeBtn" class="icon-btn" title="切换明暗主题" aria-label="切换明暗主题"></button>
+  <span class="divider"></span>
+  <button id="settingsBtn" class="icon-btn" title="打开设置" aria-label="打开设置">
+    <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><use href="#i-dots"/></svg>
+  </button>
+</header>
+
+<!-- ===== 中心区 ===== -->
+<main class="center">
+  <section class="clock">
+    <div id="clockTime">--:--:--</div>
+    <!-- 首屏时钟：★同步渲染，不等主脚本。
+         主脚本是 ES Module，必须等 39 个模块全部下载完才会执行 —— 在那之前页面是"空壳"，
+         浏览器无内容可画（实测去掉主脚本后 FCP=0）。这里用普通脚本立刻写出真实时间，
+         页面只要 HTML + 样式两个请求就有内容，时钟比原来提前约 120ms 出现。
+         ★结构必须与 web/js/features/clock.mjs 的 ensureClockSlots 输出逐字一致：
+           8 个 span.cd（第 2、5 位额外加 .colon），每个 span 内含一个 <i> 装该位字符。
+         一致时主脚本会判定 children.length === 8 而直接复用这些节点：不重建、不闪、不重播入场动画。
+         时钟字体不在这里处理（字体表属业务常量，避免与 clock.mjs 各存一份），
+         主脚本接手后会补上 —— 只有选了非默认字体时才有一次毫秒级的字体切换。 -->
+    <script src="web/js/boot-sync-2.js"></script>
+  </section>
+
+  <button id="quote" class="quote" title="点击换一句"></button>
+
+  <div class="search">
+    <button id="engineBtn" class="engine-btn" aria-haspopup="listbox" aria-expanded="false">
+      <span id="engineChip" class="chip"></span>
+      <span id="engineName"></span>
+      <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-chev-d"/></svg>
+    </button>
+    <input id="searchInput" type="text" placeholder="搜索" autocomplete="off" spellcheck="false" aria-label="搜索关键词">
+    <button id="searchBtn" class="search-btn" title="搜索" aria-label="搜索">
+      <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-search"/></svg>
+    </button>
+  </div>
+</main>
+
+<!-- ===== 搜索引擎下拉（body 级：避免嵌套 backdrop-filter 导致模糊失效） ===== -->
+<div class="engine-menu" id="engineMenu" role="listbox" hidden></div>
+
+<!-- ===== 搜索联想词框（body 级：避免嵌套 backdrop-filter 失效） ===== -->
+<div class="suggest" id="suggestBox" role="listbox" hidden></div>
+
+<!-- ===== Dock ===== -->
+<nav class="dock" id="dock" aria-label="快捷方式"></nav>
+
+<!-- ===== 设置抽屉 ===== -->
+<div class="drawer-overlay" id="drawerOverlay"></div>
+<aside class="drawer" id="drawer" aria-label="设置面板">
+  <!-- 页签：壁纸 / 外观 / 数据（记住上次停留的页签：sp.setTab）；白色滑块由 #tabsInd 担任 -->
+  <div class="tabs" id="drawerTabs" role="tablist">
+    <span class="tabs-ind" id="tabsInd" aria-hidden="true"></span>
+    <button type="button" role="tab" data-tab="wall" class="active">壁纸</button>
+    <button type="button" role="tab" data-tab="look">外观</button>
+    <button type="button" role="tab" data-tab="data">数据</button>
+  </div>
+
+  <!-- 页签切换的"纸面淡入"遮罩：只动一层纯色，不栅格化整块面板 -->
+  <div class="tab-veil" id="tabVeil" aria-hidden="true"></div>
+
+  <!-- ① 壁纸：壁纸来源（本地 / Wallpaper Engine）+ 视频压缩设置（观感与调整在「外观」页） -->
+  <div class="tpanel" id="tab-wall">
+    <label class="row" for="wallInput">
+      <span class="lb" id="wallDropLabel">上传壁纸</span>
+      <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-chev-r"/></svg>
+    </label>
+    <button type="button" id="weBtn" class="row" aria-expanded="false" aria-controls="weWrap">
+      <span class="lb">从 Wallpaper Engine 选择</span>
+      <span class="rowval" id="weCount"></span>
+      <svg class="chev chevdown" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-chev-d"/></svg>
+    </button>
+    <div class="acc" id="weWrap" hidden>
+      <div class="acc-in pad">
+        <div class="we-items" id="weItems"></div>
+        <p class="we-hint" id="weHint"></p>
+        <div class="acc" id="weOptBox" hidden><div class="acc-in">
+          <div class="opt-status" id="weStatus" hidden><span class="spinner" aria-hidden="true"></span><span id="weStatusText"></span></div>
+          <div class="prog" id="weProg" hidden><i></i></div>
+        </div></div>
+      </div>
+    </div>
+    <!-- 视频压缩整块已删除（2026-12-10）：扩展版没有 ffmpeg，入口只会提示不可用 -->
+    <div class="acc" id="wallCurrent" hidden>
+      <div class="acc-in">
+      <div class="row" id="wallCurrentRow">
+        <span class="lb">当前壁纸<small id="wallMeta"></small></span>
+        <button type="button" id="wallRemove" class="mini danger">移除</button>
+      </div>
+      </div>
+    </div>
+    <input type="file" id="wallInput" accept="image/*,video/mp4,video/webm,video/quicktime" hidden>
+  </div>
+
+  <!-- ② 外观：时钟 + 壁纸观感；位置调整必须先点「调整」开启，避免误触 -->
+  <div class="tpanel" id="tab-look" hidden>
+    <div class="adj-label">时钟</div>
+    <button type="button" class="row" id="clockFontBtn" aria-expanded="false" aria-controls="clockFontList">
+      <span class="lb">时钟字体</span>
+      <span class="rowval" id="clockFontVal">默认（跟随页面）</span>
+      <svg class="chev chevdown" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-chev-d"/></svg>
+    </button>
+    <div class="acc" id="clockFontList" hidden></div>
+
+    <div class="adj-label" id="wallGroupLabel">壁纸</div>
+    <!-- 没有壁纸时整组收起（连标题行一起）；展开/收起走 .acc 的 grid 轨道过渡（见 06-panel.css） -->
+    <button type="button" class="row" id="wallFoldBtn" aria-expanded="true">
+      <span class="lb">壁纸调整</span>
+      <svg class="chev chevdown" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-chev-d"/></svg>
+    </button>
+    <div class="acc" id="lookWallGroup" hidden>
+      <div class="acc-in">
+      <div class="row" id="fitRow">
+        <span class="lb">适应模式</span>
+        <div class="seg wall-fit-seg slider-seg" id="wallFitSeg" role="group" aria-label="壁纸适应模式">
+          <span class="seg-ind" aria-hidden="true"></span>
+          <button type="button" data-fit="contain" class="active" title="完整显示整张图片">完整</button>
+          <button type="button" data-fit="cover" title="填满整个屏幕">铺满</button>
+        </div>
+      </div>
+      <div class="row" id="adjRow">
+        <span class="lb">调整壁纸<small id="wallAdjHint">拖动 · 滚轮 · 方向键</small></span>
+        <span class="rowbtns">
+          <button type="button" class="mini" id="wallReset" title="壁纸位置/缩放与三项观感全部恢复默认">重置全部</button>
+          <button type="button" class="mini" id="wallAdjBtn" aria-pressed="false">调整</button>
+        </span>
+      </div>
+      <div class="row" id="scaleRow">
+        <span class="lb">缩放</span>
+        <input type="text" id="wallScaleInput" class="numinput" value="100%" inputmode="numeric" autocomplete="off" spellcheck="false" aria-label="壁纸缩放比例 30 到 300，可用鼠标滚轮调整">
+      </div>
+      <div class="row" id="wallBlurRow">
+        <span class="lb">模糊度<small>壁纸自身的模糊（需开启背景模糊）</small></span>
+        <input type="text" id="wallBlurInput" class="numinput" value="24px" inputmode="numeric" autocomplete="off" spellcheck="false" aria-label="壁纸模糊度 0 到 60 像素，可用鼠标滚轮调整">
+      </div>
+      <label class="toggle-line">
+        <span class="toggle-label">背景模糊</span>
+        <input type="checkbox" id="wpBlurToggle" checked>
+        <span class="toggle-track"></span>
+      </label>
+      <!-- 视频低功耗：无操作一段时间后暂停视频壁纸；关掉就一直播（后台/失焦仍然暂停，那看不见、纯省电） -->
+      <label class="toggle-line last">
+        <span class="toggle-label">视频低功耗<small id="vidIdleHint">无操作 30 秒后暂停播放</small></span>
+        <input type="checkbox" id="vidIdleToggle" checked>
+        <span class="toggle-track"></span>
+      </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- ③ 本地数据 -->
+  <div class="tpanel" id="tab-data" hidden>
+    <button type="button" id="exportCfg" class="row">
+      <span class="lb">导出备份</span>
+      <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-chev-r"/></svg>
+    </button>
+    <label class="row" for="importCfgInput">
+      <span class="lb">导入恢复</span>
+      <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-chev-r"/></svg>
+    </label>
+    <input type="file" id="importCfgInput" accept="application/json,.json" hidden>
+    <button type="button" id="clearAll" class="row danger last">
+      <span class="lb">清空所有本地数据</span>
+      <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-chev-r"/></svg>
+    </button>
+  </div>
+</aside>
+
+<!-- ===== 清理确认弹窗（高危操作二次确认） ===== -->
+<div class="modal-overlay" id="clearOverlay" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-label="确认清空本地数据">
+    <!-- 入场动画的载体（见 07-modal.css 的 .modal-in）：玻璃卡片本身必须保持静止，
+         否则 Chrome 不会重新采样它的 backdrop-filter —— 滑动/淡入全交给这一层。
+         ★下面内容的缩进刻意未重排，以保持本次改动的 diff 最小。 -->
+    <div class="modal-in">
+    <div class="modal-head">
+      <h2><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-trash"/></svg>清空本地数据</h2>
+      <button id="clearClose" class="icon-btn" title="关闭" aria-label="关闭"></button>
+    </div>
+    <p class="confirm-desc">将删除所有上传的壁纸和自定义图标，壁纸缩放/适应模式与壁纸记录清除，Dock 恢复默认。<b>此操作无法恢复</b>（若做过「导出备份」可用它恢复）。</p>
+    <div class="modal-foot">
+      <button id="clearCancel" class="btn ghost">取消</button>
+      <button id="clearConfirm" class="btn danger">确定清空</button>
+    </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 添加 Dock 图标弹窗 ===== -->
+<div class="modal-overlay" id="addOverlay" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-label="添加 Dock 图标">
+    <!-- 入场动画的载体：见 07-modal.css 的 .modal-in 与上面那个弹窗的说明 -->
+    <div class="modal-in">
+    <div class="modal-head">
+      <h2 id="addModalTitle"></h2>
+      <button id="addClose" class="icon-btn" title="关闭" aria-label="关闭"></button>
+    </div>
+
+    <!-- 与设置面板同一套行式布局：左标签 + 右控件，行间同一条 --stroke 分隔线 -->
+    <div class="row">
+      <span class="lb">名称</span>
+      <input id="addName" class="textinput" type="text" maxlength="20" placeholder="例如：我的博客">
+    </div>
+    <div class="row">
+      <span class="lb">链接</span>
+      <input id="addUrl" class="textinput" type="text" placeholder="https://example.com">
+    </div>
+    <div class="adj-label">图标</div>
+    <div class="icon-picker-anchor">
+      <div class="icon-toolbar">
+        <span class="icon-prev-box">
+          <img id="iconPrev" alt="" hidden>
+          <span class="icon-prev-mask" id="iconPrevMask" hidden></span>
+          <span class="icon-prev-svg" id="iconPrevSvg"></span>
+        </span>
+        <div class="icon-actions">
+          <button type="button" class="mini" id="iconAutoBtn">自动获取</button>
+          <button type="button" class="mini" id="iconUploadBtn">上传图片</button>
+          <button type="button" class="mini" id="iconBuiltinBtn">内置图标</button>
+        </div>
+      </div>
+    </div>
+    <div class="icon-hint" id="autoIconHint">填网址后自动取图标</div>
+    <input type="file" id="iconFile" accept="image/*" hidden>
+
+    <div class="modal-foot">
+      <button id="addCancel" class="btn ghost">取消</button>
+      <button id="addSave" class="btn primary">保存</button>
+    </div>
+    </div>
+  </div>
+  <!-- 图标浮层挂在 modal 外面：绝对定位在弹窗内会被 overflow 裁掉 -->
+  <div class="icon-picker" id="iconPicker" hidden>
+    <div class="icon-grid" id="svgGrid"></div>
+  </div>
+</div>
+<div class="cmd-overlay" id="cmdOverlay" hidden>
+  <div class="cmd" role="dialog" aria-modal="true" aria-label="添加图标">
+    <div class="cmd-head">
+      <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-search"/></svg>
+      <input id="cmdInput" type="text" autocomplete="off" spellcheck="false"
+             placeholder="输入网址或品牌名，回车添加">
+      <button type="button" id="cmdClose" class="icon-btn" aria-label="关闭">
+        <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><use href="#i-x"/></svg>
+      </button>
+    </div>
+    <div class="cmd-list" id="cmdList"></div>
+    <div class="cmd-foot">
+      <span>Enter 添加 · Esc 关闭</span>
+      <button type="button" class="mini" id="cmdManual">手动设置图标…</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Dock 右键菜单 ===== -->
+<div class="ctx-menu" id="ctxMenu" role="menu" hidden>
+  <button class="ctx-item" data-act="add">添加图标</button>
+  <button class="ctx-item" data-act="edit">编辑图标</button>
+  <button class="ctx-item" data-act="delete">删除图标</button>
+</div>
+
+<!-- ===== 提示 ===== -->
+<div id="toast" class="toast" role="status"></div>
+
+<!-- ===== 模板 =====
+     只把"运行时会重复生成"的行做成模板；面板里那些各不相同的静态行留在上面的 HTML 里 ——
+    结构就该看得见，把静态表单搬进 JS 只会让面板结构消失、并给基础布局加上 JS 依赖。
+     用 cloneNode 而不是拼 innerHTML 字符串：没有转义漏洞、也没有每次重解析 HTML 的开销。 -->
+
+<template id="tpl-we-row">
+  <button type="button" class="we-row">
+    <span class="we-thumb"></span>
+    <span class="we-name"></span>
+    <span class="we-size" hidden></span>
+    <span class="we-tag"></span>
+  </button>
+</template>
+
+<template id="tpl-we-skeleton">
+  <div class="we-row we-skel"><span class="we-thumb"></span><span class="we-name"></span><span class="we-tag"></span></div>
+</template>
+
+<template id="tpl-dock-item">
+  <div class="dock-item">
+    <span class="dock-label"></span>
+    <div class="dock-icon-wrap"></div>
+    <button class="dock-del" title="删除">
+      <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-x"/></svg>
+    </button>
+  </div>
+</template>
+
+<template id="tpl-engine-opt">
+  <button type="button" class="engine-opt" role="option">
+    <span class="chip"></span>
+    <span class="opt-name"></span>
+    <svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-check"/></svg>
+  </button>
+</template>
+
+<template id="tpl-suggest-item">
+  <button type="button" class="suggest-item" role="option">
+    <svg class="sg-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-search"/></svg>
+    <span class="sg-text"></span>
+  </button>
+</template>
+
+<template id="tpl-svg-grid-btn">
+  <button type="button"></button>
+</template>
+
+<template id="tpl-font-item">
+  <button type="button" class="fontitem">
+    <span></span>
+    <svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-check"/></svg>
+  </button>
+</template>
+
+<!-- ===== 首屏预填：把上次渲染出来的结果直接写上（★普通脚本，必须排在 module 之前） =====
+     为什么需要：`.engine-btn` 的宽度是"自适应内容"的（见 04-center.css 的注释），
+     而引擎名由 module 里的 renderEngine() 填 —— 名字晚到一步，按钮就晚一步撑开，
+     右侧 `flex:1` 的输入框会被推着走一小段（切换引擎时有 FLIP 平滑，首屏这次是硬跳）。
+     这里读上次渲染时落盘的 sp.engineName，首帧就把名字写上，位移归零。
+
+     ★只复用"JS 算好的结果"，不复制任何业务表：引擎表仍然只在 web/js/assets/engines.mjs 一处维护。
+       第一次使用（还没有这个键）时这里什么都不做，主脚本渲染后会写入，此后每次刷新都能命中。
+     ★位置：放在 body 末尾、module 之前 —— 此时 #engineName 已解析出来，且主脚本尚未执行。
+     时钟的字体/字重不走这里，它们在 head 里直接设成 :root 变量（见页面顶部那段脚本的注释）。 -->
+<script src="web/js/boot-sync-3.js"></script>
+
+<!-- ===== file:// 兜底（★必须是普通脚本，不能是 module） =====
+     浏览器禁止 file:// 页面加载 ES Module —— 那个 module 会**直接不执行**，
+     所以"检测到 file: 就显示引导页"这段逻辑放在 module 里等于没写（实测：白屏）。
+     放在这里，解析到此处立即同步执行；http 打开时什么都不做。 -->
+<script src="web/js/boot-sync-4.js"></script>
+
+<script type="module" src="web/js/boot.mjs"></script>
+</body>
+</html>

@@ -1,0 +1,137 @@
+/* 动画与响应式
+   —— 由源 start.html 第 992~1077 行切出
+      （逐字节保留，仅两处改动：过渡时长 → tokens.css 的 var(--t-*)；删掉零引用的 @keyframes） */
+/* ============================================================
+   动画与响应式
+   ============================================================ */
+@keyframes pop{
+  0%  { opacity:0; transform: scale(.92) translateY(10px); }
+  60% { opacity:1; transform: scale(1.04) translateY(-2px); }
+  100%{ opacity:1; transform: scale(1) translateY(0); }
+}
+/* 菜单展开/收起：从**搜索框左下角**那个原点"拉开"（transform-origin 在 04-center.css 里设），
+   所以加了 scale —— 原先只有 8px 平移，看着像凭空出现在半空。收起稍快、稍小，收得利落。 */
+/* 注：menuIn / menuOut 两个整块动画已删除（2026-09-17）——
+   菜单的展开/收起现在**只做高度生长与上收**（max-height 过渡，见 04-center.css 的 .engine-menu），
+   照联想词框的做法（它的收起就是"框子缩短"、不淡出）。
+   原先是"整块淡出 + 高度收缩"两套并行，淡出先结束于高度收缩 →
+   观感是"字先没了、空框还留在那儿"（用户反馈的"占位框还是看得见"）。 */
+/* 菜单项"飘入"：从上方带一点模糊落下来，配合 JS 的**按行交错**（30ms/行）成行浮现。
+   （原来只有淡入 → 21 项逐格"亮起来"像扫描。） */
+@keyframes optIn{
+  from{ opacity:0; transform: translateY(-8px); }
+  to  { opacity:1; transform: translateY(0); }
+}
+/* ★原来 from 里有 filter: blur(5px)：8 个菜单项同时做模糊，实测菜单打开 118ms/帧（掉到 7ms 只需删掉它）。
+   filter 不在合成属性里，每帧都要重绘；opacity + transform 才是走合成器的。 */
+/* B · 图标飞行：**直线**，两层各管一个 transform 分量 ——
+   .fly-move 位移（单段）、.fly-chip 缩放（单段）。
+   ★两层都必须"单段"：一个多段 keyframes 共用一条缓动（--ease 是强 ease-out）时，
+     中间关键帧处速度会突变 → "飞到半路卡一下"（用户实测过）。
+   ★不要加中间抬升做弧线：多段缓动既难调平（试过，仍不够顺），也不是用户要的（他要直线）。 */
+@keyframes flyMove{
+  from{ transform: translate(0, 0); }
+  to  { transform: translate(var(--dx), var(--dy)); }
+}
+@keyframes flyScale{
+  from{ transform: scale(1); }
+  to  { transform: scale(var(--sc)); }
+}
+/* 注：这里原本还有一个 chipLand 落位回弹，已删除 —— 飞行是"放大飞过去"（flyScale 1→1.18），
+   落位再"缩小回来"就成了两套方向相反的缩放，观感像两个动画在抢（用户实测反馈）。
+   现在飞行到位即静止，一条曲线到底。 */
+@keyframes iconPop{
+  from{ opacity:0; transform: rotate(-90deg) scale(.5); }
+  to  { opacity:1; transform: rotate(0) scale(1); }
+}
+.icon-pop svg{ animation: iconPop var(--t-slower) var(--ease); }
+
+/* 背景模糊开关：图标 + 加粗文字 + 精致轨道（全局生效） */
+.toggle-line{
+  display:flex; align-items:center; gap:10px; margin-top:12px;
+  font-size:13px; color:var(--text); cursor:pointer; user-select:none;
+  transition: color var(--t-base) var(--ease);
+}
+.toggle-line .toggle-label{ flex:1; font-weight:600; }
+.toggle-line input{ display:none; }
+.toggle-track{
+  width:40px; height:24px; border-radius:999px; flex:none; position:relative;
+  background: var(--stroke);
+  transition: background var(--t-slow) var(--ease);
+}
+.toggle-track::after{
+  content:""; position:absolute; top:2px; left:2px;
+  width:20px; height:20px; border-radius:50%;
+  background: #fff;
+  transition: transform var(--t-slow) var(--spring);
+}
+.toggle-line input:checked + .toggle-track{
+  background: var(--tgl-on);
+}
+.toggle-line input:checked + .toggle-track::after{ transform: translateX(16px); }
+
+@media (max-width:640px){
+  .dock{ gap:6px; padding:10px 10px; }
+  .dock-item{ width:46px; height:50px; }
+  .dock-icon-wrap{ width:44px; height:44px; border-radius:var(--r-sm); }
+  .dock-icon-wrap svg{ width:var(--ic-lg); height:var(--ic-lg); }
+
+  .engine-btn{ min-width:100px; }
+  .icon-grid{ grid-template-columns:repeat(5,1fr); }
+}
+
+@media (prefers-reduced-motion: reduce){
+  *, *::before, *::after{ animation:none !important; transition:none !important; }
+}
+
+/* ============ 主页整页淡入 —— 已停用（2026-09-19 实测定案）============
+   2026-09-18 曾用 `body{animation:pageIn 200ms}` 做"整页一次性淡入"，
+   为的是消掉"时钟先出、其余逐个跟上"的错峰感（用户当时反馈"这不奇怪吗"）。
+   ★但它的代价是"刷新不能立马见"，实测证据：
+     ① 同一浏览器热刷新下，首帧绘制（FP）约 80ms 就完成，**内容绘制（FCP）却要 ~1030ms**；
+     ② 只有 `*{animation:none}` 能让 FCP 回到 ~50ms —— 关毛玻璃、换纯色背景、内联关键 CSS 都无效；
+     ③ DOM 探针直接读到 `body` 的 `animationName = pageIn`；
+     ④ 单独加载本文件时该声明因 `var(--ease)` 未定义而整体失效，FCP 正常（反向印证）。
+   机制：body 从 opacity:0 起，**连背景层一起透明** —— 用户看到的是浏览器画布本色，
+   亮色主题像"白屏一小会"、暗色主题像"黑屏一小会"；且 Chrome 会把"body 正在跑 opacity 动画"
+   的内容视为尚未可见，FCP 被推迟到动画之后的首次提交。
+   ★现在停用：首屏"立即有内容"优先 —— 时钟由 start.html 里的内联脚本同步渲染（不等模块），
+     其余组件随模块图到达（已 modulepreload，实测只差几十毫秒）。
+   想恢复柔和开场：把下面那行注释打开即可（keyframes 保留在此，不用另写）。 */
+@keyframes pageIn{
+  from{ opacity:0 }
+  to  { opacity:1 }
+}
+/* body{ animation: pageIn 200ms var(--ease); } */
+
+/* ============ Dock 入场（刷新时滑上来）============
+   节奏：0→240ms 静默 → 240ms 起 Dock 从屏幕下方滑入（350ms 到位）
+        → 图标从 240ms 起每 40ms 一枚跟上，最后一枚约 590ms 落定。
+   ★与 body 的整页淡入（上面那条，已停用）不是一回事：这里只作用于 #dock 与 .dock-item，
+     时钟/搜索框等首帧内容不受影响，不会推迟 FCP。
+   ★三个踩坑点（改动前务必看）：
+     ① `translate(-50%, …)` 的 `-50%` 不能丢 —— 那是 Dock 的常驻居中（见 05-dock.css 的
+        `.dock{ transform: translateX(-50%) }`）。`fill-mode: both` 会**永久冻结动画终态**，
+        keyframes 里一旦漏掉居中，动画播完后 `translateX(-50%)` 就再也回不来，整条 Dock 偏右
+        （实测中心偏移 236px）。
+     ② 起点刻意与让位动画 `.dock.away` 用同一个位移值（`calc(100% + 26px)` = 自身高度 + 底部留白），
+        这样刷新时是"沿让位的反方向滑回来"，与搜索聚焦时的滑出/滑回是同一套运动语言。
+     ③ 只挂 `body.booting` 作用域、1 秒后由 main.mjs 摘除 —— 保证之后编辑 Dock 重渲染时
+        **不会重播**入场动画。
+   ★250ms 是当时定下的节奏值，不在 --t-* 五档里（最接近的是 --t-base 220ms）；要并入 token 表请连同
+     视觉节奏一起确认。 */
+@keyframes bootDockRise{
+  from{ opacity:0; transform: translate(-50%, calc(100% + 26px)); }
+  to  { opacity:1; transform: translate(-50%, 0); }
+}
+@keyframes bootItem{
+  from{ opacity:0; transform: translateY(8px); }
+  to  { opacity:1; transform: translateY(0); }
+}
+body.booting #dock{
+  animation: bootDockRise var(--t-slow) var(--ease) 240ms both;   /* 240ms 起步，350ms 完成 */
+}
+body.booting .dock-item{
+  animation: bootItem 250ms var(--ease) both;
+  animation-delay: calc(240ms + var(--i, 0) * 40ms);              /* 逐枚 +40ms */
+}

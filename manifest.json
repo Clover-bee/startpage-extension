@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "起始页（扩展版）",
+  "version": "1.1.5",
+  "description": "本地起始页：新标签页替换，壁纸/搜索/Dock 全在浏览器里跑，不需要 Node 服务。",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAl5DhutHeq/T1nxyF+k7Otscbup6di8gBQRSc0gc2GcFnD31cnbPNPLEsv/0I30WQqk2rP5ukrnL0EHBcidGPplt9v4jA5aZ5oSslO/IGBNRsxK/JnOMEC1+UnTqLyjsUkzJno3lDOpwlCHoyP9pbHV0m5W7aUcEy9TSS7vhwy2nJ6rEOvd7fVDkgf1BNfIpOHXOXYbyPtehnW0acCUGOWw93XyM8SYEzD/HVdy1Z9Qk7kQ+hiuo4kT2yPaPzDkxST7ki0kRHMxKGGBooCXBHQRxDl7PPP+LoHtsCMC/JcR6JrWLS/rlqbfMFxh30r1Cx039sa8q3g7FLzWtnFaNUKwIDAQAB",
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "chrome_url_overrides": {
+    "newtab": "start.html"
+  },
+  "permissions": [
+    "unlimitedStorage"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ]
+}
