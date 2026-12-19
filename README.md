@@ -2,7 +2,7 @@
 
 一个纯浏览器的 Chrome / Edge 新标签页扩展：纸面视觉、时钟、诗词、搜索、Dock，全部在浏览器里跑，不需要 Node 服务。
 
-![version](https://img.shields.io/badge/version-1.1.5-B45309)
+![version](https://img.shields.io/badge/version-1.1.6-B45309)
 ![license](https://img.shields.io/badge/license-MIT-B45309)
 
 ![亮色](docs/screenshots/01-light.png)

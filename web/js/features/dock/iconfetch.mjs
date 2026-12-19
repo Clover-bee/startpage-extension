@@ -236,7 +236,7 @@ async function mapLimit(items, limit, fn) {
 }
 
 /** 拉一个候选并读真实尺寸；SVG 不算面积，直接按矢量权重排 */
-async function probeIcon(cand) {
+async function fetchIconCandidate(cand) {
   const res = await fetchWithTimeout(cand.url, 4000);
   if (!res) return null;
   try {
@@ -429,10 +429,10 @@ export async function resolveIcon(url, label) {
   const origin = `https://${host}/`;
   const discovered = DEFAULT_PATHS.map(p => ({ url: new URL(p, origin).href, source: 'discovered' }));
   const raw = dedupeCandidates([...meta.icons, ...manifestIcons, ...discovered]).slice(0, 16);
-  const probed = (await mapLimit(raw, 4, probeIcon)).filter(Boolean);
-  probed.sort((a, b) => scoreIcon(b) - scoreIcon(a));
+  const candidates = (await mapLimit(raw, 4, fetchIconCandidate)).filter(Boolean);
+  candidates.sort((a, b) => scoreIcon(b) - scoreIcon(a));
 
-  const best = probed[0];
+  const best = candidates[0];
   if (best) {
     const mask = await cleanFavicon(best.blob);
     if (mask && await isMaskLike(mask)) {

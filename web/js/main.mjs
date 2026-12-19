@@ -201,20 +201,6 @@ export async function main() {
   /* Dock 入场动画收尾：摘掉 .booting（此后编辑 Dock 重渲染不再重播入场动画） */
   setTimeout(() => document.body.classList.remove('booting'), 1000);
 
-  /* 排查用：首屏耗时。默认不打，地址后加 ?debug 才输出（F12 → Console 可见）。
-     ★load 的时间必须在 load 事件里用 performance.now() 取：
-       navigation.loadEventEnd 在事件回调内还没回填，永远是 0。 */
-  if (/[?&]debug\b/.test(location.search)) {
-    try {
-      const mods = performance.getEntriesByType('resource').filter(r => r.name.endsWith('.mjs')).length;
-      console.info('[起始页] 首屏 ' + Math.round(performance.now()) + 'ms · 模块 ' + mods);
-      addEventListener('load', () => {
-        console.info('[起始页] load 触发于 ' + Math.round(performance.now()) + 'ms'
-          + '（明显大于首屏，说明有别的资源在拖 load，通常来自浏览器扩展）');
-      }, { once: true });
-    } catch { /* 老浏览器不支持 Performance API：跳过，不影响功能 */ }
-  }
-
   /* ---- 7. 空闲时预取 WE 列表 + 定期"烫"住服务端缓存 ---- */
   const idle = window.requestIdleCallback
     ? (fn => requestIdleCallback(fn, { timeout: 2500 }))

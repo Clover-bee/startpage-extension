@@ -4,7 +4,7 @@
  * 保留原来的导出名，是为了让上层模块（source / we / backup / media-layer）少改。
  * 真要靠网络的只有搜索联想，那部分在 features/search.mjs 里直连上游。
  */
-import { mediaDel, mediaGet, mediaUrlOf, cachedUrl } from './storage.mjs';
+import { mediaDel, mediaUrlOf, cachedUrl } from './storage.mjs';
 
 /** Node 版的服务器前缀；扩展里恒为空 */
 export const MEDIA_SRV = '';
@@ -27,13 +27,6 @@ export const mediaUrl = file => cachedUrl(file);
 /** 转码任务：扩展里不可用（没有 ffmpeg） */
 export function runJob() {
   return Promise.reject(new Error('扩展版不支持视频转码'));
-}
-
-/** 文件是否存在（媒体 Blob 是否在库） */
-export async function probeExists(file) {
-  if (!file) return false;
-  const blob = await mediaGet(file).catch(() => null);
-  return !!blob;
 }
 
 /** 异步取地址（壁纸恢复时用） */

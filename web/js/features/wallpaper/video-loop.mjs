@@ -20,8 +20,8 @@ const FADE_MS = 90;
 /** 当前实例，供测试与调试读取（同一页面只会有一个壁纸视频对） */
 let current = null;
 
-/** 是否值得 A/B：时长有效且不超过阈值（导出是为了能单测这条规则） */
-export const shouldUseAB = duration =>
+/** 是否值得 A/B：时长有效且不超过阈值 */
+const shouldUseAB = duration =>
   Number.isFinite(duration) && duration > 0 && duration <= MAX_LOOP_SEC;
 
 export function createVideoLoop(a, b) {
@@ -190,12 +190,6 @@ export function createVideoLoop(a, b) {
     stop,
     pause,
     resume,
-    state: () => ({ ab, swaps, active: active && active.id, running }),
   };
   return current;
-}
-
-/** 供冒烟测试读取当前 A/B 状态（没有实例时返回 null） */
-export function loopDebug() {
-  return current ? current.state() : null;
 }

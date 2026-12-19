@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.6 — 2026-12-19
+
+- 清理运行时遗留的调试/测试钩子：`loopDebug()`、`?debug` 首屏日志、`probeExists()`、未使用的 `shouldUseAB` 导出。
+- 图标解析里的 `probeIcon` 改名 `fetchIconCandidate`，避免和测试探针混淆（功能不变）。
+
 ## 1.1.5 — 2026-12-11
 
 - 开源发布准备：补 PRIVACY / CHANGELOG / NOTICE、GitHub Actions 校验、`.gitattributes`。
